@@ -38,7 +38,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // Verifica che l'utente sia SuperAdmin o Admin
+    // Verifica che l'utente sia esclusivamente SuperAdmin
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
     const { data: saRow } = await supabaseAdmin
       .from("superadmins")
@@ -46,14 +46,7 @@ Deno.serve(async (req: Request) => {
       .eq("user_id", userData.user.id)
       .maybeSingle();
 
-    const { data: profRow } = await supabaseAdmin
-      .from("profili")
-      .select("ruolo")
-      .eq("id", userData.user.id)
-      .limit(1)
-      .maybeSingle();
-
-    const isAllowed = Boolean(saRow) || Boolean(profRow);
+    const isAllowed = Boolean(saRow);
     if (!isAllowed) {
       return new Response(
         JSON.stringify({ error: "Permessi insufficienti per inviare email" }),

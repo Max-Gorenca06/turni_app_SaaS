@@ -129,12 +129,25 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     
-    function mostraDashboard(aziendeList) {
+    async function mostraDashboard(aziendeList) {
     window._lastAziendeList = aziendeList;
         document.getElementById('auth-overlay').style.display = 'none';
         document.getElementById('workspace-container').style.display = 'none';
         document.getElementById('wizard-container').style.display = 'none';
         document.getElementById('dashboard-container').style.display = 'block';
+
+        const saBtn = document.getElementById('btn-superadmin-panel');
+        if (saBtn) {
+            saBtn.style.display = 'none';
+            try {
+                const { data: isSa } = await window.supabaseClient.rpc('is_superadmin');
+                if (isSa === true) {
+                    saBtn.style.display = 'inline-block';
+                }
+            } catch (e) {
+                console.warn('Errore verifica superadmin:', e);
+            }
+        }
 
         
         

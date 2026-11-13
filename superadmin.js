@@ -38,6 +38,31 @@ async function logout() {
 }
 
 async function showDashboard() {
+    try {
+        const { data: isSa, error: saErr } = await supabaseClient.rpc('is_superadmin');
+        if (saErr || isSa !== true) {
+            await supabaseClient.auth.signOut();
+            const errEl = document.getElementById('sa-error');
+            if (errEl) {
+                errEl.textContent = "Accesso negato: questo account è un profilo Cliente, non SuperAdmin. Accedi con l'account SuperAdmin.";
+                errEl.style.display = 'block';
+            }
+            document.getElementById('auth-overlay').style.display = 'flex';
+            document.getElementById('admin-dashboard').style.display = 'none';
+            return;
+        }
+    } catch (err) {
+        await supabaseClient.auth.signOut();
+        const errEl = document.getElementById('sa-error');
+        if (errEl) {
+            errEl.textContent = "Accesso negato: impossibile verificare i permessi SuperAdmin.";
+            errEl.style.display = 'block';
+        }
+        document.getElementById('auth-overlay').style.display = 'flex';
+        document.getElementById('admin-dashboard').style.display = 'none';
+        return;
+    }
+
     document.getElementById('auth-overlay').style.display = 'none';
     document.getElementById('admin-dashboard').style.display = 'block';
     loadAziende();
