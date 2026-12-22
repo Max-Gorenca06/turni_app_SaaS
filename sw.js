@@ -1,4 +1,4 @@
-const CACHE_NAME = 'turni-boschetto-v28';
+const CACHE_NAME = 'turni-boschetto-v29';
 const urlsToCache = [
   './',
   './index.html',
@@ -19,12 +19,12 @@ self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then(cache => {
-        return cache.addAll(urlsToCache);
+        return cache.addAll(urlsToCache.map(url => new Request(url, { cache: 'reload' })));
       })
   );
 });
 
-// Intercettazione: Network-First con fallback su cache per avere sempre il codice aggiornato
+// Intercettazione: Network-First senza cache HTTP del browser, con fallback offline su Cache Storage
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
 
@@ -32,7 +32,7 @@ self.addEventListener('fetch', event => {
   if (requestUrl.origin !== self.location.origin) return;
 
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: 'no-store' })
       .then(networkResponse => {
         if (networkResponse && networkResponse.status === 200) {
           const responseClone = networkResponse.clone();
@@ -46,19 +46,20 @@ self.addEventListener('fetch', event => {
 
 // Pulizia: elimina le vecchie versioni e PRENDI IL CONTROLLO
 self.addEventListener('activate', event => {
-  event.waitUntil(clients.claim());
-
   const cacheWhitelist = [CACHE_NAME];
   event.waitUntil(
-    caches.keys().then(cacheNames => {
-      return Promise.all(
-        cacheNames.map(cacheName => {
-          if (cacheWhitelist.indexOf(cacheName) === -1) {
-            return caches.delete(cacheName);
-          }
-        })
-      );
-    })
+    Promise.all([
+      clients.claim(),
+      caches.keys().then(cacheNames => {
+        return Promise.all(
+          cacheNames.map(cacheName => {
+            if (cacheWhitelist.indexOf(cacheName) === -1) {
+              return caches.delete(cacheName);
+            }
+          })
+        );
+      })
+    ])
   );
 });
 

@@ -122,9 +122,11 @@ export async function renderBossAppViews(aziendaId, options = {}) {
             const pct = totalAssigned > 0 ? Math.round((totalConfirmed / totalAssigned) * 100) : 0;
 
             const weekOptionsHtml = (griglie || []).map(g => {
-                const label = `${new Date(g.data_lunedi).toLocaleDateString('it-IT')} ${g.pubblicato ? '🟢' : '(bozza)'}`;
+                const rawTitle = g.dati_griglia && g.dati_griglia._metadata_title && String(g.dati_griglia._metadata_title).trim();
+                const title = rawTitle || `Settimana del ${new Date(g.data_lunedi).toLocaleDateString('it-IT')}`;
+                const statusBadge = g.pubblicato ? ' 🟢' : ' (bozza)';
                 const sel = g.data_lunedi === activeWeekDate ? 'selected' : '';
-                return `<option value="${esc(g.data_lunedi)}" ${sel}>Settimana del ${label}</option>`;
+                return `<option value="${esc(g.data_lunedi)}" ${sel}>${esc(title)}${statusBadge}</option>`;
             }).join('');
 
             const confirmedHtml = confirmedList.length > 0

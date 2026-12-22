@@ -11,6 +11,17 @@ let lastRecordId = null;
 let isBossMode = false;
 let bossAziende = [];
 let bossUser = null;
+let sessionLoginPin = null;
+let isFirstLoginPinPrompt = false;
+
+function escHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
 
 function setActiveTab(targetId) {
     const navItems = document.querySelectorAll('.nav-item');
@@ -81,6 +92,9 @@ function enterBossMode(user, aziende) {
     const gridLink = document.getElementById('boss-open-grid-link');
     if (gridLink) gridLink.style.display = 'block';
 
+    const changePinBtn = document.getElementById('btn-open-change-pin');
+    if (changePinBtn) changePinBtn.style.display = 'none';
+
     const pushCard = document.getElementById('mod-notifiche-card');
     if (pushCard) pushCard.style.display = 'block';
 
@@ -113,6 +127,7 @@ function normalizeProfile(p) {
         email: p.email,
         reparto: reparto,
         role: p.role || reparto,
+        pin_cambiato: Boolean(p.pin_cambiato),
         nome_ristorante: nomeRistorante,
         aziende: {
             nome_ristorante: nomeRistorante,
@@ -188,13 +203,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             if (staffData && staffData.length > 0) {
                 isBossMode = false;
+                sessionLoginPin = password;
                 localStorage.removeItem('tc_app_mode');
                 allProfiles = staffData.map(normalizeProfile);
                 currentProfile = allProfiles[0];
                 localStorage.setItem('tc_employee_profiles', JSON.stringify(allProfiles));
                 showApp();
-                loadData();
-            } else {
+                loadData({ justLoggedIn: true });
+            } else if (email.includes('@')) {
                 // Se non è un dipendente, prova accesso come Responsabile/Capo (Supabase Auth)
                 const { data: authData, error: authErr } = await supabaseClient.auth.signInWithPassword({ email, password });
                 if (!authErr && authData && authData.user) {
@@ -211,6 +227,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                     err.textContent = 'Credenziali non valide.';
                     err.style.display = 'block';
                 }
+            } else {
+                err.textContent = 'Credenziali non valide.';
+                err.style.display = 'block';
             }
         } catch (e) {
             console.error(e);
@@ -223,6 +242,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     document.getElementById('logout-btn').addEventListener('click', async () => {
+        sessionLoginPin = null;
         localStorage.removeItem('tc_employee_profiles');
         localStorage.removeItem('tc_app_mode');
         try { await supabaseClient.auth.signOut(); } catch (_) {}
@@ -275,6 +295,8 @@ function showApp() {
     });
     const gridLink = document.getElementById('boss-open-grid-link');
     if (gridLink) gridLink.style.display = 'none';
+    const changePinBtn = document.getElementById('btn-open-change-pin');
+    if (changePinBtn) changePinBtn.style.display = 'block';
     const navTurni = document.getElementById('nav-turni');
     if (navTurni) navTurni.style.display = 'flex';
     setActiveTab('view-turni');
@@ -344,13 +366,17 @@ function updateProfileView() {
     document.getElementById('greeting').textContent = greeting;
 }
 
-async function loadData() {
+async function loadData(opts = {}) {
     loadShifts();
     checkTimbratoreStatus();
     loadAbsences();
     loadNotifications();
     setupRealtimeChannel();
-    maybeShowPushPrompt();
+    if (!isBossMode && opts.justLoggedIn && currentProfile && currentProfile.pin_cambiato !== true) {
+        openChangePinModal(true);
+    } else {
+        maybeShowPushPrompt();
+    }
 }
 
 async function loadShifts() {
@@ -384,13 +410,14 @@ async function loadShifts() {
         const daysOrder = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
         let html = '';
 
-        griglie.forEach(g => {
+        griglie.forEach((g, idx) => {
             const dati = g.dati_griglia || {};
             let myShifts = [];
+            const myNameLower = (currentProfile.name || '').trim().toLowerCase();
             
             for (const [key, staffArray] of Object.entries(dati)) {
                 if (key.startsWith('_metadata') || !Array.isArray(staffArray)) continue;
-                const isAssigned = staffArray.some(s => s.name === currentProfile.name);
+                const isAssigned = staffArray.some(s => s && s.name && s.name.trim().toLowerCase() === myNameLower);
                 if (isAssigned) {
                     const parts = key.split('-');
                     const day = parts[0];
@@ -401,28 +428,44 @@ async function loadShifts() {
 
             myShifts.sort((a, b) => daysOrder.indexOf(capitalize(a.day)) - daysOrder.indexOf(capitalize(b.day)));
 
-            const isCurrentOrFutureWeek = new Date(g.data_lunedi).getTime() + (7 * 24 * 60 * 60 * 1000) > new Date().getTime();
+            const isLatestPublished = idx === 0;
             const confirmedAt = confermeMap[g.data_lunedi];
+            const rawTitle = (dati._metadata_title && String(dati._metadata_title).trim())
+                || ('Settimana del ' + new Date(g.data_lunedi).toLocaleDateString('it-IT'));
+            const badgeHtml = isLatestPublished
+                ? '<span style="background:#dcfce7; color:#15803d; padding:2px 8px; border-radius:999px; font-size:10px; font-weight:700; margin-left:6px; vertical-align:middle;">ONLINE</span>'
+                : '<span style="color:#94a3b8; font-size:11px; font-weight:600; margin-left:6px;">(Passata)</span>';
             
-            html += `<div style="font-size: 13px; color: #64748b; margin-top: 20px; margin-bottom: 10px; font-weight: 600; text-transform: uppercase;">Settimana del ${new Date(g.data_lunedi).toLocaleDateString('it-IT')} ${isCurrentOrFutureWeek ? '(Attuale)' : '(Passata)'}</div>`;
+            html += `<div style="font-size: 13px; color: #64748b; margin-top: 20px; margin-bottom: 10px; font-weight: 600; text-transform: uppercase;">${escHtml(rawTitle)} ${badgeHtml}</div>`;
 
             if (myShifts.length === 0) {
                 html += '<div style="background: var(--surface); padding: 15px; border-radius: 12px; border: 1px dashed var(--border); color: var(--text-light); text-align: center; font-size: 14px;">Nessun turno assegnato.</div>';
             } else {
-                if (confirmedAt) {
+                if (isLatestPublished) {
+                    if (confirmedAt) {
+                        const d = new Date(confirmedAt);
+                        const dateStr = d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
+                        const timeStr = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+                        html += `
+                            <div style="background: #dcfce7; border: 1px solid #86efac; color: #166534; padding: 12px 16px; border-radius: 14px; font-size: 13.5px; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                                ✅ Turni confermati il ${dateStr} alle ${timeStr}
+                            </div>
+                        `;
+                    } else {
+                        html += `
+                            <button type="button" onclick="window.confermaTurniSettimana('${g.data_lunedi}', this)" style="width: 100%; background: #10b981; color: white; border: none; border-radius: 14px; padding: 14px 16px; font-size: 15px; font-weight: 700; margin-bottom: 14px; cursor: pointer; box-shadow: 0 6px 14px rgba(16, 185, 129, 0.25); display: flex; align-items: center; justify-content: center; gap: 8px;">
+                                ✅ Ho visto e confermo questi turni
+                            </button>
+                        `;
+                    }
+                } else if (confirmedAt) {
                     const d = new Date(confirmedAt);
                     const dateStr = d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
                     const timeStr = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
                     html += `
-                        <div style="background: #dcfce7; border: 1px solid #86efac; color: #166534; padding: 12px 16px; border-radius: 14px; font-size: 13.5px; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; justify-content: center; gap: 8px;">
-                            ✅ Turni confermati il ${dateStr} alle ${timeStr}
+                        <div style="background: #f1f5f9; border: 1px solid #e2e8f0; color: #64748b; padding: 8px 12px; border-radius: 10px; font-size: 12px; font-weight: 600; margin-bottom: 10px; text-align: center;">
+                            ✅ Confermato il ${dateStr} alle ${timeStr}
                         </div>
-                    `;
-                } else {
-                    html += `
-                        <button type="button" onclick="window.confermaTurniSettimana('${g.data_lunedi}', this)" style="width: 100%; background: #10b981; color: white; border: none; border-radius: 14px; padding: 14px 16px; font-size: 15px; font-weight: 700; margin-bottom: 14px; cursor: pointer; box-shadow: 0 6px 14px rgba(16, 185, 129, 0.25); display: flex; align-items: center; justify-content: center; gap: 8px;">
-                            ✅ Ho visto e confermo questi turni
-                        </button>
                     `;
                 }
 
@@ -441,17 +484,17 @@ async function loadShifts() {
                     if (shiftsForDay.length > 0) {
                         const joinedShifts = shiftsForDay.map(s => capitalize(s.shift)).join(', ');
                         html += `
-                            <div class="shift-card" style="border-left-color: ${dayColors[dayName] || 'var(--primary)'}; ${!isCurrentOrFutureWeek ? 'opacity: 0.7;' : ''}">
+                            <div class="shift-card" style="border-left-color: ${dayColors[dayName] || 'var(--primary)'}; ${!isLatestPublished ? 'opacity: 0.7;' : ''}">
                                 <div>
                                     <div class="shift-day">${dayName}</div>
-                                    <div class="shift-time">${joinedShifts}</div>
+                                    <div class="shift-time">${escHtml(joinedShifts)}</div>
                                 </div>
-                                <div class="shift-role">${currentProfile.reparto}</div>
+                                <div class="shift-role">${escHtml(currentProfile.reparto)}</div>
                             </div>
                         `;
                     } else {
                         html += `
-                            <div class="shift-card" style="border-left-color: #cbd5e1; background: #f8fafc; box-shadow: none; ${!isCurrentOrFutureWeek ? 'opacity: 0.7;' : ''}">
+                            <div class="shift-card" style="border-left-color: #cbd5e1; background: #f8fafc; box-shadow: none; ${!isLatestPublished ? 'opacity: 0.7;' : ''}">
                                 <div>
                                     <div class="shift-day" style="color: #94a3b8;">${dayName}</div>
                                     <div class="shift-time" style="color: #94a3b8; font-weight: normal;">Riposo</div>
@@ -741,7 +784,7 @@ async function loadAbsences() {
         const { data } = await supabaseClient.from('assenze_globali')
             .select('*')
             .eq('azienda_id', currentProfile.azienda_id)
-            .eq('nome_dipendente', currentProfile.name)
+            .ilike('nome_dipendente', currentProfile.name)
             .order('data_inizio', { ascending: false })
             .limit(10);
             
@@ -788,10 +831,74 @@ function urlBase64ToUint8Array(base64String) {
   return outputArray;
 }
 
+function openChangePinModal(firstLogin = false) {
+    const modal = document.getElementById('change-pin-modal');
+    if (!modal || isBossMode || !currentProfile) return;
+
+    isFirstLoginPinPrompt = Boolean(firstLogin);
+    const titleEl = document.getElementById('pin-modal-title');
+    const descEl = document.getElementById('pin-modal-desc');
+    const currentWrap = document.getElementById('pin-current-wrap');
+    const currentInput = document.getElementById('pin-current-input');
+    const newInput = document.getElementById('pin-new-input');
+    const confirmInput = document.getElementById('pin-confirm-input');
+    const errorEl = document.getElementById('pin-modal-error');
+    const skipBtn = document.getElementById('pin-skip-btn');
+    const saveBtn = document.getElementById('pin-save-btn');
+
+    if (errorEl) {
+        errorEl.style.display = 'none';
+        errorEl.textContent = '';
+    }
+    if (currentInput) currentInput.value = '';
+    if (newInput) newInput.value = '';
+    if (confirmInput) confirmInput.value = '';
+    if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Salva nuovo PIN';
+    }
+
+    if (isFirstLoginPinPrompt) {
+        if (titleEl) titleEl.textContent = 'Personalizza il tuo PIN';
+        if (descEl) descEl.textContent = 'È il tuo primo accesso: vuoi scegliere un PIN personale o mantenere quello attuale?';
+        if (currentWrap) currentWrap.style.display = sessionLoginPin ? 'none' : 'block';
+        if (currentInput) currentInput.required = !sessionLoginPin;
+        if (skipBtn) skipBtn.textContent = 'Mantieni il PIN attuale';
+    } else {
+        if (titleEl) titleEl.textContent = 'Cambia il mio PIN';
+        if (descEl) descEl.textContent = 'Inserisci il PIN attuale e scegli il nuovo PIN (almeno 4 caratteri).';
+        if (currentWrap) currentWrap.style.display = 'block';
+        if (currentInput) currentInput.required = true;
+        if (skipBtn) skipBtn.textContent = 'Annulla';
+    }
+
+    modal.style.display = 'flex';
+}
+
+function closeChangePinModal() {
+    const modal = document.getElementById('change-pin-modal');
+    if (modal) modal.style.display = 'none';
+    isFirstLoginPinPrompt = false;
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
     if ('serviceWorker' in navigator) {
+        const hadController = Boolean(navigator.serviceWorker.controller);
+        let swReloading = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+            if (!hadController || swReloading) return;
+            swReloading = true;
+            window.location.reload();
+        });
         try {
-            await navigator.serviceWorker.register('./sw.js');
+            const registration = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+            registration.update().catch(() => {});
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') registration.update().catch(() => {});
+            });
+            setInterval(() => {
+                registration.update().catch(() => {});
+            }, 5 * 60 * 1000);
         } catch (err) {
             console.warn('Registrazione ServiceWorker fallita:', err);
         }
@@ -802,6 +909,109 @@ document.addEventListener('DOMContentLoaded', async () => {
         pushBtn.addEventListener('click', subscribeToPush);
     }
     checkPushStatus();
+
+    const openChangePinBtn = document.getElementById('btn-open-change-pin');
+    if (openChangePinBtn) {
+        openChangePinBtn.addEventListener('click', () => openChangePinModal(false));
+    }
+
+    const changePinForm = document.getElementById('change-pin-form');
+    const pinSkipBtn = document.getElementById('pin-skip-btn');
+    if (changePinForm) {
+        changePinForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentProfile || isBossMode) return;
+
+            const currentInput = document.getElementById('pin-current-input');
+            const newInput = document.getElementById('pin-new-input');
+            const confirmInput = document.getElementById('pin-confirm-input');
+            const errorEl = document.getElementById('pin-modal-error');
+            const saveBtn = document.getElementById('pin-save-btn');
+
+            const oldPin = (isFirstLoginPinPrompt && sessionLoginPin)
+                ? sessionLoginPin
+                : (currentInput ? currentInput.value.trim() : '');
+            const newPin = newInput ? newInput.value.trim() : '';
+            const confirmPin = confirmInput ? confirmInput.value.trim() : '';
+
+            const showPinError = (msg) => {
+                if (!errorEl) return;
+                errorEl.textContent = msg;
+                errorEl.style.display = 'block';
+            };
+
+            if (!oldPin) return showPinError('Inserisci il PIN attuale.');
+            if (newPin.length < 4) return showPinError('Il nuovo PIN deve avere almeno 4 caratteri.');
+            if (newPin !== confirmPin) return showPinError('I due nuovi PIN non coincidono.');
+
+            if (errorEl) errorEl.style.display = 'none';
+            if (saveBtn) {
+                saveBtn.disabled = true;
+                saveBtn.textContent = 'Salvataggio...';
+            }
+
+            try {
+                const { data, error } = await supabaseClient.rpc('change_staff_pin', {
+                    p_staff_id: currentProfile.id,
+                    p_old_password: oldPin,
+                    p_new_password: newPin
+                });
+
+                if (error) {
+                    showPinError(error.message || 'Errore durante il cambio PIN.');
+                    return;
+                }
+                if (data !== true) {
+                    showPinError('PIN attuale non corretto.');
+                    return;
+                }
+
+                const wasFirst = isFirstLoginPinPrompt;
+                sessionLoginPin = newPin;
+                currentProfile.pin_cambiato = true;
+                allProfiles = allProfiles.map(p => (
+                    String(p.id) === String(currentProfile.id)
+                        ? Object.assign({}, p, { pin_cambiato: true })
+                        : p
+                ));
+                localStorage.setItem('tc_employee_profiles', JSON.stringify(allProfiles));
+                closeChangePinModal();
+                showEmployeeToast('✅ PIN aggiornato!', 'Da ora puoi accedere con il tuo nuovo PIN personale.');
+                if (wasFirst) maybeShowPushPrompt();
+            } catch (err) {
+                console.error('Errore cambio PIN:', err);
+                showPinError('Errore di connessione. Riprova.');
+            } finally {
+                if (saveBtn) {
+                    saveBtn.disabled = false;
+                    saveBtn.textContent = 'Salva nuovo PIN';
+                }
+            }
+        });
+    }
+
+    if (pinSkipBtn) {
+        pinSkipBtn.addEventListener('click', async () => {
+            const wasFirst = isFirstLoginPinPrompt;
+            if (wasFirst && currentProfile && sessionLoginPin) {
+                try {
+                    await supabaseClient.rpc('mark_staff_pin_kept', {
+                        p_staff_id: currentProfile.id,
+                        p_current_password: sessionLoginPin
+                    });
+                } catch (_) {}
+                currentProfile.pin_cambiato = true;
+                allProfiles = allProfiles.map(p => (
+                    String(p.id) === String(currentProfile.id)
+                        ? Object.assign({}, p, { pin_cambiato: true })
+                        : p
+                ));
+                localStorage.setItem('tc_employee_profiles', JSON.stringify(allProfiles));
+            }
+            closeChangePinModal();
+            if (wasFirst) maybeShowPushPrompt();
+        });
+    }
 
     const notifBell = document.getElementById('emp-notif-bell');
     const notifModal = document.getElementById('emp-notif-modal');
@@ -1145,7 +1355,7 @@ async function subscribeToPush() {
                 throw new Error('Permesso negato');
             }
             
-            await navigator.serviceWorker.register('./sw.js');
+            await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
             const registration = await navigator.serviceWorker.ready;
             
             let subscription = await registration.pushManager.getSubscription();

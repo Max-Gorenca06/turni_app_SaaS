@@ -349,7 +349,7 @@
             <p style="color: #64748b; font-size: 14px; margin-bottom: 25px;">Accedi come Dipendente o Responsabile</p>
             
             <form id="login-form">
-                <input type="email" id="login-email" class="login-input" placeholder="La tua Email" required>
+                <input type="text" id="login-email" class="login-input" placeholder="Nome o Email" autocomplete="username" required>
                 <input type="password" id="login-password" class="login-input" placeholder="Password o PIN" required>
                 <button type="submit" class="login-btn" id="login-btn">Accedi</button>
             </form>
@@ -501,6 +501,8 @@
                     <div id="push-status" style="font-size: 12px; margin-top: 10px; display: none;"></div>
                 </div>
 
+                <button id="btn-open-change-pin" type="button" class="login-btn" style="background: #f1f5f9; color: #0f172a; margin-bottom: 12px; border: 1px solid #cbd5e1;">🔑 Cambia il mio PIN</button>
+
                 <a id="boss-open-grid-link" href="index.html" style="display: none; text-align: center; text-decoration: none; background: #1e293b; color: white; padding: 14px; border-radius: 12px; font-size: 15px; font-weight: 600; margin-bottom: 12px;">📅 Apri Griglia Turni Completa</a>
 
                 <button id="logout-btn" class="login-btn" style="background: #ef4444;">Esci</button>
@@ -523,6 +525,26 @@
                 <button id="push-prompt-enable-btn" type="button" class="login-btn" style="background: linear-gradient(135deg, #3b82f6, #8b5cf6); margin-bottom: 10px;">🔔 Attiva Ora</button>
                 <button id="push-prompt-later-btn" type="button" style="width: 100%; padding: 10px; background: none; border: none; color: #64748b; font-size: 14px; font-weight: 600; cursor: pointer;">Più tardi</button>
                 <div id="push-prompt-feedback" style="margin-top: 8px; font-size: 12px; color: #ef4444; display: none;"></div>
+            </div>
+        </div>
+
+        <!-- POPUP CAMBIO PIN -->
+        <div id="change-pin-modal" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 310; align-items: center; justify-content: center; padding: 20px;">
+            <div style="background: #ffffff; width: 100%; max-width: 340px; border-radius: 24px; padding: 28px 24px; text-align: center; box-shadow: 0 24px 48px rgba(0,0,0,0.2);">
+                <div style="width: 60px; height: 60px; margin: 0 auto 14px; border-radius: 18px; background: linear-gradient(135deg, #0f172a, #334155); color: white; display: flex; align-items: center; justify-content: center; font-size: 28px; box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25);">🔑</div>
+                <h2 id="pin-modal-title" style="margin: 0 0 8px; font-size: 20px; font-weight: 800; color: #0f172a;">Cambia il mio PIN</h2>
+                <p id="pin-modal-desc" style="margin: 0 0 18px; font-size: 14px; color: #475569; line-height: 1.5;">Scegli un nuovo PIN personale (almeno 4 caratteri).</p>
+
+                <form id="change-pin-form" style="text-align: left;">
+                    <div id="pin-current-wrap">
+                        <input type="password" id="pin-current-input" class="login-input" placeholder="PIN attuale" autocomplete="current-password">
+                    </div>
+                    <input type="password" id="pin-new-input" class="login-input" placeholder="Nuovo PIN (min. 4 caratteri)" autocomplete="new-password" minlength="4" required>
+                    <input type="password" id="pin-confirm-input" class="login-input" placeholder="Ripeti nuovo PIN" autocomplete="new-password" minlength="4" required>
+                    <div id="pin-modal-error" style="display: none; color: #ef4444; font-size: 13px; margin-bottom: 10px; text-align: center;"></div>
+                    <button id="pin-save-btn" type="submit" class="login-btn" style="margin-bottom: 8px;">Salva nuovo PIN</button>
+                    <button id="pin-skip-btn" type="button" style="width: 100%; padding: 10px; background: none; border: none; color: #64748b; font-size: 14px; font-weight: 600; cursor: pointer;">Annulla</button>
+                </form>
             </div>
         </div>
 
@@ -559,9 +581,9 @@
         </nav>
     </div>
 
-    <script type="module" src="js/config.js?v=9"></script>
-    <script type="module" src="js/modules/notifications.js?v=9"></script>
-    <script type="module" src="js/modules/boss_overview.js?v=9"></script>
-    <script src="app_dipendente.js?v=5"></script>
+    <script type="module" src="js/config.js?v=10"></script>
+    <script type="module" src="js/modules/notifications.js?v=10"></script>
+    <script type="module" src="js/modules/boss_overview.js?v=10"></script>
+    <script src="app_dipendente.js?v=6"></script>
 </body>
 </html>

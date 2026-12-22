@@ -67,6 +67,26 @@ document.addEventListener('DOMContentLoaded', () => {
     // VARIABILE CHIAVE SAAS: Identifica a quale ristorante appartieni
     let currentAziendaId = null;
     let isAdmin = false; 
+    let currentWeekPublished = false;
+    let hasUnpublishedChanges = false;
+
+    function updatePublishBtnHighlight() {
+        const btn = document.getElementById('publishBtn');
+        if (!btn || !isLoggedIn) return;
+        if (!currentWeekPublished) {
+            btn.textContent = "🚀 Pubblica sull'App (da inviare!)";
+            btn.style.background = '#ea580c';
+            btn.style.boxShadow = '0 0 0 3px rgba(234, 88, 12, 0.25)';
+        } else if (hasUnpublishedChanges) {
+            btn.textContent = "🚀 Aggiorna sull'App (modifiche!)";
+            btn.style.background = '#f59e0b';
+            btn.style.boxShadow = '0 0 0 3px rgba(245, 158, 11, 0.25)';
+        } else {
+            btn.textContent = "✅ Pubblicata sull'App";
+            btn.style.background = '#16a34a';
+            btn.style.boxShadow = 'none';
+        }
+    }
 
     // --- FUNZIONE CERVELLO: RACCOGLIE TUTTI I DATI DELLA GRIGLIA ---
     function getGridData() {
@@ -767,7 +787,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // Chiediamo la griglia specifica per la data selezionata
             const { data: fetchedData } = await supabaseClient
                 .from('griglie_turni')
-                .select('dati_griglia, updated_at, stato')
+                .select('dati_griglia, updated_at, stato, pubblicato')
                 .eq('azienda_id', currentAziendaId)
                 .eq('data_lunedi', dataLunediCercata)
                 .single();
@@ -823,6 +843,9 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
         await caricaAssenzeGlobali();
+        currentWeekPublished = Boolean(data && data.pubblicato);
+        hasUnpublishedChanges = false;
+        updatePublishBtnHighlight();
         elements.saveStatus.textContent = orarioDisplay;
         updateAllSidebarCounts();
         if (typeof updateMobileHeader === 'function') updateMobileHeader();
@@ -1107,6 +1130,8 @@ document.addEventListener('DOMContentLoaded', () => {
             elements.saveStatus.textContent = "Salvato in locale (Offline) ⚠️";
             elements.saveStatus.style.color = "#e65100";
         } else {
+            hasUnpublishedChanges = true;
+            updatePublishBtnHighlight();
             elements.saveStatus.textContent = `Salvato: ${new Date().toLocaleTimeString()}`;
             elements.saveStatus.style.color = "#666";
         }
@@ -1558,8 +1583,62 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
+    // --- PUBBLICAZIONE SETTIMANA CORRENTE ---
+    async function pubblicaSettimanaCorrente({ silent = false } = {}) {
+        if (!currentAziendaId || !elements.startDatePicker.value) return false;
+        try {
+            if (!currentWeekPublished || hasUnpublishedChanges) {
+                await saveState();
+            }
+
+            const { error } = await window.supabaseClient.from('griglie_turni').update({ pubblicato: true })
+                .eq('azienda_id', currentAziendaId)
+                .eq('data_lunedi', elements.startDatePicker.value);
+            if (error) throw error;
+
+            currentWeekPublished = true;
+            hasUnpublishedChanges = false;
+            updatePublishBtnHighlight();
+
+            const statusText = document.getElementById('publish-status-text');
+            if (statusText) {
+                statusText.textContent = "Stato: 🟢 ONLINE sull'App";
+                statusText.style.color = "#28a745";
+            }
+
+            // Invia notifica in-app + Web Push a tutti i dipendenti dell'azienda
+            if (window.TurniNotifications && window.TurniNotifications.notifyEmployees) {
+                const settimanaStr = new Date(elements.startDatePicker.value).toLocaleDateString('it-IT');
+                window.TurniNotifications.notifyEmployees({
+                    aziendaId: currentAziendaId,
+                    destinatario: 'TUTTI',
+                    titolo: '📅 Nuovi Turni Pubblicati!',
+                    messaggio: `Sono online i turni della settimana del ${settimanaStr}. Apri l'app per consultarli.`,
+                    tipo: 'turni'
+                });
+            }
+
+            if (!silent) {
+                alert("Turni pubblicati e notifica inviata ai dipendenti!");
+            }
+            return true;
+        } catch(e) {
+            console.error(e);
+            if (!silent) alert("Errore durante la pubblicazione.");
+            return false;
+        }
+    }
+
     // --- FUNZIONE UNIFICATA STAMPA / PDF (delegata a js/modules/export.js) ---
     async function gestisciEsportazione(azione) {
+        if (isLoggedIn && !window.isHistoricalMode && currentAziendaId && elements.startDatePicker && elements.startDatePicker.value && (!currentWeekPublished || hasUnpublishedChanges)) {
+            const msg = !currentWeekPublished
+                ? "Questa settimana NON è ancora stata pubblicata sull'App Dipendenti.\n\nVuoi pubblicarla ora e avvisare tutti i dipendenti con una notifica prima di procedere?"
+                : "Hai fatto modifiche non ancora aggiornate sull'App Dipendenti.\n\nVuoi pubblicare l'aggiornamento ora e avvisare i dipendenti prima di procedere?";
+            if (confirm(msg)) {
+                await pubblicaSettimanaCorrente({ silent: true });
+            }
+        }
         if (window.TurniExport && typeof window.TurniExport.gestisciEsportazione === 'function') {
             return window.TurniExport.gestisciEsportazione(azione, {
                 element: document.getElementById('main'),
@@ -1612,35 +1691,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     document.getElementById('publish-app-btn')?.addEventListener('click', async () => {
-        if (!currentAziendaId || !elements.startDatePicker.value) return;
-        try {
-            await window.supabaseClient.from('griglie_turni').update({ pubblicato: true })
-                .eq('azienda_id', currentAziendaId)
-                .eq('data_lunedi', elements.startDatePicker.value);
-            
-            const statusText = document.getElementById('publish-status-text');
-            if (statusText) {
-                statusText.textContent = "Stato: 🟢 ONLINE sull'App";
-                statusText.style.color = "#28a745";
-            }
-
-            // Invia notifica in-app + Web Push a tutti i dipendenti dell'azienda
-            if (window.TurniNotifications && window.TurniNotifications.notifyEmployees) {
-                const settimanaStr = new Date(elements.startDatePicker.value).toLocaleDateString('it-IT');
-                window.TurniNotifications.notifyEmployees({
-                    aziendaId: currentAziendaId,
-                    destinatario: 'TUTTI',
-                    titolo: '📅 Nuovi Turni Pubblicati!',
-                    messaggio: `Sono online i turni della settimana del ${settimanaStr}. Apri l'app per consultarli.`,
-                    tipo: 'turni'
-                });
-            }
-
-            alert("Turni pubblicati e notifica inviata ai dipendenti!");
-        } catch(e) {
-            console.error(e);
-            alert("Errore durante la pubblicazione.");
-        }
+        await pubblicaSettimanaCorrente({ silent: false });
     });
 
     document.getElementById('unpublish-btn')?.addEventListener('click', async () => {
@@ -1649,7 +1700,11 @@ document.addEventListener('DOMContentLoaded', () => {
             await window.supabaseClient.from('griglie_turni').update({ pubblicato: false })
                 .eq('azienda_id', currentAziendaId)
                 .eq('data_lunedi', elements.startDatePicker.value);
-                
+
+            currentWeekPublished = false;
+            hasUnpublishedChanges = false;
+            updatePublishBtnHighlight();
+
             const statusText = document.getElementById('publish-status-text');
             if (statusText) {
                 statusText.textContent = "Stato: 🔴 OFFLINE dall'App";
@@ -1925,14 +1980,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (id) {
                 const oldPerson = staff.find(p => p.id == id);
+                if (oldPerson && (oldPerson.password || '') !== password) {
+                    payload.pin_cambiato = false;
+                }
                 
                 let { error } = await window.supabaseClient.from('staff').update(payload).eq('id', id).eq('azienda_id', currentAziendaId);
 
-                // Fallback se la colonna paga_oraria non esiste ancora nel DB Supabase
-                if (error && error.message && error.message.includes('paga_oraria')) {
-                    delete payload.paga_oraria;
+                // Fallback se la colonna paga_oraria o pin_cambiato non esiste ancora nel DB Supabase
+                if (error && error.message && (error.message.includes('paga_oraria') || error.message.includes('pin_cambiato'))) {
+                    if (error.message.includes('paga_oraria')) delete payload.paga_oraria;
+                    if (error.message.includes('pin_cambiato')) delete payload.pin_cambiato;
                     const retry = await window.supabaseClient.from('staff').update(payload).eq('id', id).eq('azienda_id', currentAziendaId);
                     error = retry.error;
+                    if (error && error.message && (error.message.includes('paga_oraria') || error.message.includes('pin_cambiato'))) {
+                        if (error.message.includes('paga_oraria')) delete payload.paga_oraria;
+                        if (error.message.includes('pin_cambiato')) delete payload.pin_cambiato;
+                        const retry2 = await window.supabaseClient.from('staff').update(payload).eq('id', id).eq('azienda_id', currentAziendaId);
+                        error = retry2.error;
+                    }
                 }
 
                 if (error) {
@@ -2361,10 +2426,26 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if ('serviceWorker' in navigator) {
+        const hadController = Boolean(navigator.serviceWorker.controller);
+        let swReloading = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+            if (!hadController || swReloading) return;
+            swReloading = true;
+            window.location.reload();
+        });
         window.addEventListener('load', () => {
-            navigator.serviceWorker.register('./sw.js')
-            .then(registration => { console.log('ServiceWorker registrato con successo:', registration.scope); })
-            .catch(error => { console.log('Registrazione ServiceWorker fallita:', error); });
+            navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+                .then(registration => {
+                    console.log('ServiceWorker registrato con successo:', registration.scope);
+                    registration.update().catch(() => {});
+                    document.addEventListener('visibilitychange', () => {
+                        if (document.visibilityState === 'visible') registration.update().catch(() => {});
+                    });
+                    setInterval(() => {
+                        registration.update().catch(() => {});
+                    }, 5 * 60 * 1000);
+                })
+                .catch(error => { console.log('Registrazione ServiceWorker fallita:', error); });
         });
     }
 
