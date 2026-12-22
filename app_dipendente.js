@@ -206,18 +206,31 @@ async function loadData() {
     loadAbsences();
     loadNotifications();
     setupRealtimeChannel();
+    maybeShowPushPrompt();
 }
 
 async function loadShifts() {
     const list = document.getElementById('turni-list');
     try {
-        const { data: griglie } = await supabaseClient
-            .from('griglie_turni')
-            .select('*')
-            .eq('azienda_id', currentProfile.azienda_id)
-            .eq('pubblicato', true)
-            .order('data_lunedi', { ascending: false })
-            .limit(4);
+        const [{ data: griglie }, { data: confermeData }] = await Promise.all([
+            supabaseClient
+                .from('griglie_turni')
+                .select('*')
+                .eq('azienda_id', currentProfile.azienda_id)
+                .eq('pubblicato', true)
+                .order('data_lunedi', { ascending: false })
+                .limit(4),
+            supabaseClient
+                .from('conferme_turni')
+                .select('data_lunedi, confermato_il')
+                .eq('azienda_id', currentProfile.azienda_id)
+                .eq('nome_dipendente', currentProfile.name)
+        ]);
+
+        const confermeMap = {};
+        (confermeData || []).forEach(c => {
+            confermeMap[c.data_lunedi] = c.confermato_il;
+        });
 
         if (!griglie || griglie.length === 0) {
             list.innerHTML = '<div class="empty-state"><div class="empty-icon">🏖️</div><div>Nessun turno pubblicato.</div></div>';
@@ -245,12 +258,30 @@ async function loadShifts() {
             myShifts.sort((a, b) => daysOrder.indexOf(capitalize(a.day)) - daysOrder.indexOf(capitalize(b.day)));
 
             const isCurrentOrFutureWeek = new Date(g.data_lunedi).getTime() + (7 * 24 * 60 * 60 * 1000) > new Date().getTime();
+            const confirmedAt = confermeMap[g.data_lunedi];
             
             html += `<div style="font-size: 13px; color: #64748b; margin-top: 20px; margin-bottom: 10px; font-weight: 600; text-transform: uppercase;">Settimana del ${new Date(g.data_lunedi).toLocaleDateString('it-IT')} ${isCurrentOrFutureWeek ? '(Attuale)' : '(Passata)'}</div>`;
 
             if (myShifts.length === 0) {
                 html += '<div style="background: var(--surface); padding: 15px; border-radius: 12px; border: 1px dashed var(--border); color: var(--text-light); text-align: center; font-size: 14px;">Nessun turno assegnato.</div>';
             } else {
+                if (confirmedAt) {
+                    const d = new Date(confirmedAt);
+                    const dateStr = d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
+                    const timeStr = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+                    html += `
+                        <div style="background: #dcfce7; border: 1px solid #86efac; color: #166534; padding: 12px 16px; border-radius: 14px; font-size: 13.5px; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                            ✅ Turni confermati il ${dateStr} alle ${timeStr}
+                        </div>
+                    `;
+                } else {
+                    html += `
+                        <button type="button" onclick="window.confermaTurniSettimana('${g.data_lunedi}', this)" style="width: 100%; background: #10b981; color: white; border: none; border-radius: 14px; padding: 14px 16px; font-size: 15px; font-weight: 700; margin-bottom: 14px; cursor: pointer; box-shadow: 0 6px 14px rgba(16, 185, 129, 0.25); display: flex; align-items: center; justify-content: center; gap: 8px;">
+                            ✅ Ho visto e confermo questi turni
+                        </button>
+                    `;
+                }
+
                 const dayColors = {
                     'Lunedì': '#3b82f6',   // Blue
                     'Martedì': '#ef4444',  // Red
@@ -295,6 +326,48 @@ async function loadShifts() {
         list.innerHTML = '<div style="color:red; text-align:center;">Errore caricamento turni</div>';
     }
 }
+
+window.confermaTurniSettimana = async function(dataLunedi, btnEl) {
+    if (!currentProfile || !currentProfile.azienda_id || !dataLunedi) return;
+    if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = 'Invio conferma...';
+        btnEl.style.opacity = '0.7';
+    }
+
+    try {
+        const nowIso = new Date().toISOString();
+        const { error } = await supabaseClient
+            .from('conferme_turni')
+            .upsert([{
+                azienda_id: currentProfile.azienda_id,
+                data_lunedi: dataLunedi,
+                nome_dipendente: currentProfile.name,
+                confermato_il: nowIso
+            }], { onConflict: 'azienda_id,data_lunedi,nome_dipendente' });
+
+        if (error) throw error;
+
+        if (window.TurniNotifications && window.TurniNotifications.notifyAdminShiftConfirmed) {
+            await window.TurniNotifications.notifyAdminShiftConfirmed({
+                aziendaId: currentProfile.azienda_id,
+                nomeDipendente: currentProfile.name,
+                dataLunedi
+            });
+        }
+
+        showEmployeeToast('✅ Conferma inviata!', 'Il responsabile ha ricevuto la conferma dei tuoi turni.');
+        loadShifts();
+    } catch (e) {
+        console.error('Errore conferma turni:', e);
+        showEmployeeToast('Errore', 'Impossibile inviare la conferma. Riprova.');
+        if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.textContent = '✅ Ho visto e confermo questi turni';
+            btnEl.style.opacity = '1';
+        }
+    }
+};
 
 function capitalize(str) {
     return str.charAt(0).toUpperCase() + str.slice(1);
@@ -608,6 +681,30 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (notifMarkRead) {
         notifMarkRead.addEventListener('click', markAllNotificationsRead);
     }
+
+    const promptModal = document.getElementById('push-prompt-modal');
+    const promptEnable = document.getElementById('push-prompt-enable-btn');
+    const promptLater = document.getElementById('push-prompt-later-btn');
+    const promptFeedback = document.getElementById('push-prompt-feedback');
+
+    if (promptLater && promptModal) {
+        promptLater.addEventListener('click', () => {
+            sessionStorage.setItem('tc_push_prompt_dismissed', '1');
+            promptModal.style.display = 'none';
+        });
+    }
+    if (promptEnable && promptModal) {
+        promptEnable.addEventListener('click', async () => {
+            if (promptFeedback) promptFeedback.style.display = 'none';
+            const ok = await subscribeToPush();
+            if (ok) {
+                promptModal.style.display = 'none';
+            } else if (promptFeedback) {
+                promptFeedback.textContent = 'Tocca "Consenti" nel popup del telefono per ricevere gli avvisi.';
+                promptFeedback.style.display = 'block';
+            }
+        });
+    }
 });
 
 let empRealtimeChannel = null;
@@ -763,7 +860,64 @@ function setupRealtimeChannel() {
                 loadAbsences();
             }
         )
+        .on(
+            'postgres_changes',
+            {
+                event: '*',
+                schema: 'public',
+                table: 'conferme_turni',
+                filter: `azienda_id=eq.${currentProfile.azienda_id}`
+            },
+            () => {
+                loadShifts();
+            }
+        )
         .subscribe();
+}
+
+async function maybeShowPushPrompt() {
+    const modal = document.getElementById('push-prompt-modal');
+    if (!modal || !currentProfile) return;
+    if (sessionStorage.getItem('tc_push_prompt_dismissed') === '1') return;
+
+    // Verifica se il modulo push è attivo sull'azienda
+    let moduli = { mod_notifiche_push: true };
+    if (currentProfile.aziende && currentProfile.aziende.moduli_attivi) {
+        moduli = currentProfile.aziende.moduli_attivi;
+    }
+    if (moduli.mod_notifiche_push === false) return;
+
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+    const iosGuide = document.getElementById('push-prompt-ios-guide');
+    const enableBtn = document.getElementById('push-prompt-enable-btn');
+    const laterBtn = document.getElementById('push-prompt-later-btn');
+    const feedback = document.getElementById('push-prompt-feedback');
+    if (feedback) feedback.style.display = 'none';
+
+    if (isIOS && !isStandalone) {
+        if (iosGuide) iosGuide.style.display = 'block';
+        if (enableBtn) enableBtn.style.display = 'none';
+        if (laterBtn) laterBtn.textContent = 'Ho capito';
+        modal.style.display = 'flex';
+        return;
+    }
+
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+            const reg = await navigator.serviceWorker.ready;
+            const sub = await reg.pushManager.getSubscription();
+            if (sub) return;
+        } catch (_) {}
+    }
+    if ('Notification' in window && Notification.permission === 'denied') return;
+
+    if (iosGuide) iosGuide.style.display = 'none';
+    if (enableBtn) enableBtn.style.display = 'block';
+    if (laterBtn) laterBtn.textContent = 'Più tardi';
+    modal.style.display = 'flex';
 }
 
 async function checkPushStatus() {
@@ -788,17 +942,24 @@ async function subscribeToPush() {
     const btn = document.getElementById('push-btn');
     const status = document.getElementById('push-status');
     
-    btn.textContent = 'Attivazione...';
-    btn.disabled = true;
-    status.style.display = 'block';
-    status.textContent = 'Richiesta permessi in corso...';
-    status.style.color = '#64748b';
+    if (btn) {
+        btn.textContent = 'Attivazione...';
+        btn.disabled = true;
+    }
+    if (status) {
+        status.style.display = 'block';
+        status.textContent = 'Richiesta permessi in corso...';
+        status.style.color = '#64748b';
+    }
 
     try {
         if (!('serviceWorker' in navigator)) throw new Error('Service Worker non supportato');
 
         if ('Notification' in window && Notification.permission === 'default') {
-            await Notification.requestPermission();
+            const perm = await Notification.requestPermission();
+            if (perm !== 'granted') throw new Error('Permesso negato');
+        } else if ('Notification' in window && Notification.permission === 'denied') {
+            throw new Error('Permesso negato');
         }
         
         await navigator.serviceWorker.register('./sw.js');
@@ -821,19 +982,29 @@ async function subscribeToPush() {
 
         if (error) throw error;
 
-        btn.textContent = 'Notifiche Attive ✓';
-        btn.style.background = '#10b981';
-        status.textContent = 'Iscrizione completata con successo!';
-        status.style.color = '#10b981';
+        if (btn) {
+            btn.textContent = 'Notifiche Attive ✓';
+            btn.style.background = '#10b981';
+        }
+        if (status) {
+            status.textContent = 'Iscrizione completata con successo!';
+            status.style.color = '#10b981';
+        }
+        return true;
     } catch (e) {
         console.error('Errore Push:', e);
-        btn.textContent = 'Riprova';
-        btn.disabled = false;
-        btn.style.background = '#ef4444';
-        status.textContent = e.message === 'Service Worker non supportato' 
-            ? 'Il tuo browser non supporta le notifiche push.' 
-            : 'Devi consentire le notifiche nel popup del browser.';
-        status.style.color = '#ef4444';
+        if (btn) {
+            btn.textContent = 'Riprova';
+            btn.disabled = false;
+            btn.style.background = '#ef4444';
+        }
+        if (status) {
+            status.textContent = e.message === 'Service Worker non supportato' 
+                ? 'Il tuo browser non supporta le notifiche push.' 
+                : 'Devi consentire le notifiche nel popup del browser.';
+            status.style.color = '#ef4444';
+        }
+        return false;
     }
 }
 

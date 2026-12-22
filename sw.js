@@ -1,10 +1,12 @@
-const CACHE_NAME = 'turni-boschetto-v25';
+const CACHE_NAME = 'turni-boschetto-v27';
 const urlsToCache = [
   './',
   './index.html',
   './style_v2.css',
   './script.js',
   './manifest.json',
+  './manifest-dipendente.json',
+  './assets/icons/icon-192.png',
   './richiesta_assenze.html',
   './app_dipendente.html',
   './app_dipendente.js',
@@ -78,8 +80,8 @@ self.addEventListener('push', event => {
 
   const options = {
     body: data.body,
-    icon: './manifest-icon-192.maskable.png',
-    badge: './manifest-icon-192.maskable.png',
+    icon: './assets/icons/icon-192.png',
+    badge: './assets/icons/icon-192.png',
     vibrate: [150, 75, 150],
     tag: data.tag || 'turnicloud-push-' + Date.now(),
     data: { url: data.url || './app_dipendente.html' }
@@ -96,8 +98,8 @@ self.addEventListener('message', event => {
     const { title, body, url, tag } = event.data;
     self.registration.showNotification(title || 'TurniCloud', {
       body: body || '',
-      icon: './manifest-icon-192.maskable.png',
-      badge: './manifest-icon-192.maskable.png',
+      icon: './assets/icons/icon-192.png',
+      badge: './assets/icons/icon-192.png',
       vibrate: [150, 75, 150],
       tag: tag || 'turnicloud-rt-' + Date.now(),
       data: { url: url || './app_dipendente.html' }
