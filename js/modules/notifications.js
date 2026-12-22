@@ -84,7 +84,7 @@ export async function sendWebPushToSubscriptions(subscriptions, { title, body, u
     return { sent };
 }
 
-export async function sendWebPushToAdmin(aziendaId, { title, body, url = './index.html' }) {
+export async function sendWebPushToAdmin(aziendaId, { title, body, url = './app_dipendente.html' }) {
     const supabaseClient = getSupabaseClient();
     if (!supabaseClient || !aziendaId || !supabaseClient.functions) return { sent: 0 };
 
@@ -212,7 +212,7 @@ export async function notifyAdminNewAbsence({
         await sendWebPushToAdmin(aziendaId, {
             title: titolo,
             body: messaggio,
-            url: './index.html'
+            url: './app_dipendente.html'
         });
     } catch (err) {
         console.warn("Impossibile registrare notifica admin:", err);
@@ -244,7 +244,7 @@ export async function notifyAdminShiftConfirmed({
         await sendWebPushToAdmin(aziendaId, {
             title: titolo,
             body: messaggio,
-            url: './index.html'
+            url: './app_dipendente.html'
         });
     } catch (err) {
         console.warn("Impossibile notificare conferma turni al capo:", err);

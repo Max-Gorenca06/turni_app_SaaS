@@ -1,9 +1,10 @@
-// Modulo Riepilogo Rapido Capo (Mobile-First): Conferme Turni, Presenze Live, Assenze in Attesa, Push Capo
+// Modulo Riepilogo Rapido Capo integrato nell'App Mobile (app_dipendente.html)
 import { getSupabaseClient } from '../config.js';
 
 let activeAziendaId = null;
 let activeWeekDate = null;
 let missingNamesCache = [];
+let toastCallback = null;
 
 function esc(str) {
     return String(str ?? '')
@@ -14,69 +15,28 @@ function esc(str) {
         .replace(/'/g, '&#39;');
 }
 
-function showInlineNotice(msg, color = '#10b981') {
-    const el = document.getElementById('boss-overview-toast');
-    if (!el) return;
-    el.textContent = msg;
-    el.style.color = color;
-    el.style.display = 'block';
-    clearTimeout(el._timer);
-    el._timer = setTimeout(() => {
-        el.style.display = 'none';
-    }, 3500);
+function notify(title, msg) {
+    if (typeof toastCallback === 'function') {
+        toastCallback(title, msg);
+    }
 }
 
-export function isBossOverviewOpen() {
-    const modal = document.getElementById('boss-overview-modal');
-    return Boolean(modal && modal.style.display === 'flex');
-}
-
-export async function openBossOverview(aziendaId, dataLunedi = null) {
-    activeAziendaId = aziendaId || activeAziendaId;
-    activeWeekDate = dataLunedi || activeWeekDate;
-
-    const modal = document.getElementById('boss-overview-modal');
-    if (!modal) return;
-    modal.style.display = 'flex';
-
-    // Assicura chiusura sul bottone X o backdrop
-    const closeBtn = document.getElementById('close-boss-overview-modal');
-    if (closeBtn && !closeBtn.dataset.bound) {
-        closeBtn.dataset.bound = '1';
-        closeBtn.addEventListener('click', () => {
-            modal.style.display = 'none';
-        });
-    }
-    if (!modal.dataset.bound) {
-        modal.dataset.bound = '1';
-        modal.addEventListener('click', (e) => {
-            if (e.target === modal) modal.style.display = 'none';
-        });
-    }
-
-    const refreshBtn = document.getElementById('boss-refresh-btn');
-    if (refreshBtn && !refreshBtn.dataset.bound) {
-        refreshBtn.dataset.bound = '1';
-        refreshBtn.addEventListener('click', () => refreshBossOverview());
-    }
-
-    await refreshBossOverview();
-}
-
-export async function refreshBossOverview(overrideWeekDate = null) {
+export async function renderBossAppViews(aziendaId, options = {}) {
     const supabaseClient = getSupabaseClient();
-    const container = document.getElementById('boss-overview-body');
-    if (!supabaseClient || !activeAziendaId || !container) return;
+    const confermeEl = document.getElementById('boss-conferme-content');
+    const presentiEl = document.getElementById('boss-presenti-content');
+    const assenzeEl = document.getElementById('boss-assenze-content');
 
-    if (overrideWeekDate) activeWeekDate = overrideWeekDate;
-
-    container.innerHTML = '<div style="text-align:center; padding:32px; color:#64748b; font-size:14px;">Caricamento riepilogo in corso...</div>';
+    if (!supabaseClient || !aziendaId) return;
+    activeAziendaId = aziendaId;
+    if (options.onToast) toastCallback = options.onToast;
+    if (options.overrideWeekDate) activeWeekDate = options.overrideWeekDate;
 
     try {
-        // Carica settimane pubblicate + settimana selezionata, timbrature attive e assenze in attesa
         const [
             { data: griglie },
             { data: activeShifts },
+            { data: recentShifts },
             { data: pendingAbs }
         ] = await Promise.all([
             supabaseClient
@@ -93,6 +53,12 @@ export async function refreshBossOverview(overrideWeekDate = null) {
                 .is('uscita', null)
                 .order('ingresso', { ascending: false }),
             supabaseClient
+                .from('timbrature')
+                .select('id, nome_dipendente, ingresso, uscita, chiusa_automaticamente')
+                .eq('azienda_id', activeAziendaId)
+                .order('ingresso', { ascending: false })
+                .limit(15),
+            supabaseClient
                 .from('assenze_globali')
                 .select('*')
                 .eq('azienda_id', activeAziendaId)
@@ -100,300 +66,270 @@ export async function refreshBossOverview(overrideWeekDate = null) {
                 .order('data_inizio', { ascending: true })
         ]);
 
-        const publishedWeeks = (griglie || []).filter(g => g.pubblicato);
-        let selectedGrid = null;
-        if (activeWeekDate) {
-            selectedGrid = (griglie || []).find(g => g.data_lunedi === activeWeekDate) || null;
-        }
-        if (!selectedGrid) {
-            selectedGrid = publishedWeeks[0] || (griglie || [])[0] || null;
-        }
-        if (selectedGrid) {
-            activeWeekDate = selectedGrid.data_lunedi;
-        }
-
-        // Estrai i dipendenti unici assegnati nella settimana scelta
-        const assignedSet = new Set();
-        if (selectedGrid && selectedGrid.dati_griglia) {
-            for (const [key, arr] of Object.entries(selectedGrid.dati_griglia)) {
-                if (key.startsWith('_metadata') || !Array.isArray(arr)) continue;
-                arr.forEach(p => {
-                    if (p && p.name && p.name.trim()) {
-                        assignedSet.add(p.name.trim());
-                    }
-                });
+        // --- 1. VISTA CONFERME TURNI ---
+        if (confermeEl) {
+            const publishedWeeks = (griglie || []).filter(g => g.pubblicato);
+            let selectedGrid = null;
+            if (activeWeekDate) {
+                selectedGrid = (griglie || []).find(g => g.data_lunedi === activeWeekDate) || null;
             }
-        }
-        const assignedStaff = Array.from(assignedSet).sort((a, b) => a.localeCompare(b, 'it'));
-
-        // Carica le conferme per questa settimana
-        let confermeRows = [];
-        if (activeWeekDate) {
-            const { data: cData } = await supabaseClient
-                .from('conferme_turni')
-                .select('nome_dipendente, confermato_il')
-                .eq('azienda_id', activeAziendaId)
-                .eq('data_lunedi', activeWeekDate);
-            confermeRows = cData || [];
-        }
-
-        const confermeMap = {};
-        confermeRows.forEach(r => {
-            confermeMap[r.nome_dipendente] = r.confermato_il;
-        });
-
-        const confirmedList = [];
-        const missingList = [];
-        assignedStaff.forEach(name => {
-            if (confermeMap[name]) {
-                confirmedList.push({ name, at: confermeMap[name] });
-            } else {
-                missingList.push(name);
+            if (!selectedGrid) {
+                selectedGrid = publishedWeeks[0] || (griglie || [])[0] || null;
             }
-        });
-        // Aggiunge eventuali conferme di persone non più in griglia
-        confermeRows.forEach(r => {
-            if (!assignedSet.has(r.nome_dipendente)) {
-                confirmedList.push({ name: r.nome_dipendente, at: r.confermato_il });
+            if (selectedGrid) {
+                activeWeekDate = selectedGrid.data_lunedi;
             }
-        });
-        missingNamesCache = missingList;
 
-        const totalAssigned = assignedStaff.length;
-        const totalConfirmed = assignedStaff.filter(n => Boolean(confermeMap[n])).length;
-        const pct = totalAssigned > 0 ? Math.round((totalConfirmed / totalAssigned) * 100) : 0;
-
-        // Stato notifiche Push del capo su questo dispositivo
-        let pushAlreadyActive = false;
-        if ('serviceWorker' in navigator && 'PushManager' in window) {
-            try {
-                const reg = await navigator.serviceWorker.getRegistration();
-                if (reg) {
-                    const sub = await reg.pushManager.getSubscription();
-                    if (sub && Notification.permission === 'granted') pushAlreadyActive = true;
+            const assignedSet = new Set();
+            if (selectedGrid && selectedGrid.dati_griglia) {
+                for (const [key, arr] of Object.entries(selectedGrid.dati_griglia)) {
+                    if (key.startsWith('_metadata') || !Array.isArray(arr)) continue;
+                    arr.forEach(p => {
+                        if (p && p.name && p.name.trim()) assignedSet.add(p.name.trim());
+                    });
                 }
-            } catch (_) {}
-        }
-        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+            }
+            const assignedStaff = Array.from(assignedSet).sort((a, b) => a.localeCompare(b, 'it'));
 
-        // Selettore settimana
-        const weekOptionsHtml = (griglie || []).map(g => {
-            const label = `${new Date(g.data_lunedi).toLocaleDateString('it-IT')} ${g.pubblicato ? '🟢' : '(bozza)'}`;
-            const sel = g.data_lunedi === activeWeekDate ? 'selected' : '';
-            return `<option value="${esc(g.data_lunedi)}" ${sel}>Settimana del ${label}</option>`;
-        }).join('');
+            let confermeRows = [];
+            if (activeWeekDate) {
+                const { data: cData } = await supabaseClient
+                    .from('conferme_turni')
+                    .select('nome_dipendente, confermato_il')
+                    .eq('azienda_id', activeAziendaId)
+                    .eq('data_lunedi', activeWeekDate);
+                confermeRows = cData || [];
+            }
 
-        // Sezione 1: Notifiche Capo
-        let pushSectionHtml = '';
-        if (pushAlreadyActive) {
-            pushSectionHtml = `
-                <div style="background:#dcfce7; border:1px solid #86efac; border-radius:12px; padding:12px 14px; display:flex; align-items:center; gap:10px; font-size:13px; color:#166534; font-weight:600;">
-                    <span style="font-size:18px;">🔔</span>
-                    <span>Notifiche attive su questo dispositivo: riceverai un avviso appena un dipendente conferma i turni o chiede un'assenza.</span>
-                </div>
-            `;
-        } else if (isIOS && !isStandalone) {
-            pushSectionHtml = `
-                <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:12px; padding:12px 14px; font-size:13px; color:#1e3a8a; line-height:1.45;">
-                    <strong>🔔 Ricevi notifiche sul tuo iPhone:</strong> tocca <em>Condividi</em> in Safari → <em>Aggiungi alla schermata Home</em>, poi riapri dall'icona per attivarle.
-                </div>
-            `;
-        } else {
-            pushSectionHtml = `
-                <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:12px; padding:12px 14px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
-                    <div style="font-size:13px; color:#1e3a8a; flex:1; min-width:180px;">
-                        <strong>🔔 Avvisi sul telefono:</strong> attiva le notifiche per sapere subito chi conferma i turni.
+            const confermeMap = {};
+            confermeRows.forEach(r => { confermeMap[r.nome_dipendente] = r.confermato_il; });
+
+            const confirmedList = [];
+            const missingList = [];
+            assignedStaff.forEach(name => {
+                if (confermeMap[name]) confirmedList.push({ name, at: confermeMap[name] });
+                else missingList.push(name);
+            });
+            confermeRows.forEach(r => {
+                if (!assignedSet.has(r.nome_dipendente)) {
+                    confirmedList.push({ name: r.nome_dipendente, at: r.confermato_il });
+                }
+            });
+            missingNamesCache = missingList;
+
+            const totalAssigned = assignedStaff.length;
+            const totalConfirmed = assignedStaff.filter(n => Boolean(confermeMap[n])).length;
+            const pct = totalAssigned > 0 ? Math.round((totalConfirmed / totalAssigned) * 100) : 0;
+
+            const weekOptionsHtml = (griglie || []).map(g => {
+                const label = `${new Date(g.data_lunedi).toLocaleDateString('it-IT')} ${g.pubblicato ? '🟢' : '(bozza)'}`;
+                const sel = g.data_lunedi === activeWeekDate ? 'selected' : '';
+                return `<option value="${esc(g.data_lunedi)}" ${sel}>Settimana del ${label}</option>`;
+            }).join('');
+
+            const confirmedHtml = confirmedList.length > 0
+                ? confirmedList.map(c => {
+                    const d = new Date(c.at);
+                    const when = `${d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })} ${d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`;
+                    return `<div style="display:flex; justify-content:space-between; align-items:center; padding:9px 12px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:12px; font-size:13.5px;">
+                        <span style="font-weight:700; color:#166534;">✅ ${esc(c.name)}</span>
+                        <span style="color:#15803d; font-size:12px;">${when}</span>
+                    </div>`;
+                }).join('')
+                : '<div style="font-size:13px; color:#64748b; text-align:center; padding:10px;">Nessuna conferma ancora ricevuta.</div>';
+
+            const missingHtml = missingList.length > 0
+                ? missingList.map(name => `<span style="display:inline-flex; align-items:center; gap:4px; background:#fef3c7; color:#92400e; border:1px solid #fde68a; border-radius:999px; padding:5px 11px; font-size:12.5px; font-weight:600;">⏳ ${esc(name)}</span>`).join('')
+                : (totalAssigned > 0 ? '<div style="font-size:13.5px; color:#166534; font-weight:700;">🎉 Tutti hanno confermato i turni!</div>' : '<div style="font-size:13px; color:#64748b;">Nessun dipendente assegnato in questa settimana.</div>');
+
+            confermeEl.innerHTML = `
+                ${weekOptionsHtml ? `<select id="boss-app-week-select" class="login-input" style="margin-bottom:14px; background:white;">${weekOptionsHtml}</select>` : ''}
+
+                <div style="background:white; border:1px solid #e2e8f0; border-radius:18px; padding:18px; margin-bottom:16px; box-shadow:0 4px 12px rgba(0,0,0,0.03);">
+                    <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px;">
+                        <span style="font-size:15px; font-weight:700; color:#0f172a;">${totalConfirmed} su ${totalAssigned} confermati</span>
+                        <span style="font-size:18px; font-weight:800; color:${pct === 100 && totalAssigned > 0 ? '#10b981' : '#2563eb'};">${pct}%</span>
                     </div>
-                    <button id="boss-enable-push-btn" type="button" style="background:#2563eb; color:white; border:none; border-radius:10px; padding:9px 14px; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap;">Attiva Ora</button>
-                </div>
-            `;
-        }
-
-        // Sezione 2: Conferme Turni
-        const confirmedHtml = confirmedList.length > 0
-            ? confirmedList.map(c => {
-                const d = new Date(c.at);
-                const when = `${d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })} ${d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`;
-                return `<span style="display:inline-flex; align-items:center; gap:5px; background:#dcfce7; color:#166534; border:1px solid #bbf7d0; border-radius:999px; padding:4px 10px; font-size:12px; font-weight:600;">✅ ${esc(c.name)} <small style="font-weight:400; color:#15803d;">${when}</small></span>`;
-            }).join('')
-            : '<div style="font-size:13px; color:#64748b;">Nessuna conferma ancora ricevuta.</div>';
-
-        const missingHtml = missingList.length > 0
-            ? missingList.map(name => `<span style="display:inline-flex; align-items:center; gap:4px; background:#fef3c7; color:#92400e; border:1px solid #fde68a; border-radius:999px; padding:4px 10px; font-size:12px; font-weight:600;">⏳ ${esc(name)}</span>`).join('')
-            : (totalAssigned > 0 ? '<div style="font-size:13px; color:#166534; font-weight:600;">🎉 Tutti hanno confermato i turni!</div>' : '<div style="font-size:13px; color:#64748b;">Nessun dipendente assegnato in questa settimana.</div>');
-
-        // Sezione 3: Attualmente a lavoro
-        const activeHtml = (activeShifts && activeShifts.length > 0)
-            ? activeShifts.map(t => {
-                const ing = new Date(t.ingresso);
-                const timeStr = ing.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
-                return `
-                    <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid #f1f5f9; font-size:14px;">
-                        <span style="font-weight:600; color:#0f172a;">👤 ${esc(t.nome_dipendente)}</span>
-                        <span style="background:#dcfce7; color:#15803d; padding:3px 9px; border-radius:999px; font-size:12px; font-weight:600;">Entrato alle ${timeStr}</span>
-                    </div>
-                `;
-            }).join('')
-            : '<div style="font-size:13px; color:#64748b; padding:6px 0;">Nessuno risulta timbrato in entrata al momento.</div>';
-
-        // Sezione 4: Assenze in attesa
-        const absHtml = (pendingAbs && pendingAbs.length > 0)
-            ? pendingAbs.map(a => {
-                const startStr = new Date(a.data_inizio).toLocaleDateString('it-IT');
-                const endStr = new Date(a.data_fine).toLocaleDateString('it-IT');
-                const periodo = a.data_inizio === a.data_fine ? startStr : `${startStr} - ${endStr}`;
-                return `
-                    <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:12px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-                        <div>
-                            <div style="font-weight:700; font-size:14px; color:#0f172a;">${esc(a.nome_dipendente)}</div>
-                            <div style="font-size:12px; color:#64748b;">📅 ${periodo} • ${esc(a.turno_specifico || 'TUTTI')}${a.motivo ? ` — "${esc(a.motivo)}"` : ''}</div>
-                        </div>
-                        <div style="display:flex; gap:6px;">
-                            <button type="button" class="boss-abs-btn" data-id="${esc(a.id)}" data-status="APPROVATA" style="background:#10b981; color:white; border:none; border-radius:8px; padding:7px 11px; font-size:12px; font-weight:700; cursor:pointer;">✅ Approva</button>
-                            <button type="button" class="boss-abs-btn" data-id="${esc(a.id)}" data-status="RIFIUTATA" style="background:#ef4444; color:white; border:none; border-radius:8px; padding:7px 11px; font-size:12px; font-weight:700; cursor:pointer;">❌ Rifiuta</button>
-                        </div>
-                    </div>
-                `;
-            }).join('')
-            : '<div style="font-size:13px; color:#64748b; padding:6px 0;">Nessuna richiesta in attesa di risposta.</div>';
-
-        container.innerHTML = `
-            <div style="display:flex; flex-direction:column; gap:16px;">
-                ${pushSectionHtml}
-
-                <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:16px; padding:16px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
-                        <h3 style="margin:0; font-size:16px; color:#0f172a;">✅ Conferme Lettura Turni</h3>
-                        ${weekOptionsHtml ? `<select id="boss-week-select" style="padding:6px 10px; border-radius:8px; border:1px solid #cbd5e1; font-size:13px; background:#f8fafc;">${weekOptionsHtml}</select>` : ''}
-                    </div>
-
-                    <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:700; color:#334155; margin-bottom:6px;">
-                        <span>${totalConfirmed} su ${totalAssigned} hanno confermato</span>
-                        <span>${pct}%</span>
-                    </div>
-                    <div style="width:100%; height:10px; background:#e2e8f0; border-radius:999px; overflow:hidden; margin-bottom:14px;">
+                    <div style="width:100%; height:12px; background:#e2e8f0; border-radius:999px; overflow:hidden; margin-bottom:16px;">
                         <div style="width:${pct}%; height:100%; background:${pct === 100 && totalAssigned > 0 ? '#10b981' : '#3b82f6'}; border-radius:999px; transition:width 0.3s;"></div>
                     </div>
 
-                    <div style="font-size:12px; font-weight:700; color:#15803d; text-transform:uppercase; margin-bottom:6px;">Confermati (${confirmedList.length})</div>
-                    <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px;">${confirmedHtml}</div>
-
-                    <div style="font-size:12px; font-weight:700; color:#b45309; text-transform:uppercase; margin-bottom:6px;">Mancano ancora (${missingList.length})</div>
-                    <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px;">${missingHtml}</div>
-
-                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                        ${missingList.length > 0 ? `<button id="boss-remind-missing-btn" type="button" style="flex:1; min-width:160px; background:#f59e0b; color:white; border:none; border-radius:10px; padding:10px 14px; font-size:13px; font-weight:700; cursor:pointer;">🔔 Sollecita chi manca (${missingList.length})</button>` : ''}
-                        ${confirmedList.length > 0 ? `<button id="boss-reset-confirms-btn" type="button" style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; border-radius:10px; padding:10px 14px; font-size:13px; font-weight:600; cursor:pointer;">🔄 Resetta conferme</button>` : ''}
+                    <div style="display:flex; flex-direction:column; gap:8px;">
+                        ${missingList.length > 0 ? `<button id="boss-app-remind-btn" type="button" class="login-btn" style="background:#f59e0b; padding:13px; font-size:14.5px; box-shadow:0 4px 12px rgba(245,158,11,0.25);">🔔 Sollecita chi manca (${missingList.length})</button>` : ''}
+                        ${confirmedList.length > 0 ? `<button id="boss-app-reset-btn" type="button" style="width:100%; background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; border-radius:12px; padding:11px; font-size:13.5px; font-weight:600; cursor:pointer;">🔄 Resetta conferme settimana</button>` : ''}
                     </div>
                 </div>
 
-                <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:16px; padding:16px;">
-                    <h3 style="margin:0 0 10px; font-size:16px; color:#0f172a;">🟢 A lavoro adesso (${(activeShifts || []).length})</h3>
+                <div style="background:white; border:1px solid #e2e8f0; border-radius:18px; padding:16px; margin-bottom:16px;">
+                    <div style="font-size:12px; font-weight:700; color:#b45309; text-transform:uppercase; margin-bottom:10px;">⏳ Mancano ancora (${missingList.length})</div>
+                    <div style="display:flex; flex-wrap:wrap; gap:7px;">${missingHtml}</div>
+                </div>
+
+                <div style="background:white; border:1px solid #e2e8f0; border-radius:18px; padding:16px;">
+                    <div style="font-size:12px; font-weight:700; color:#15803d; text-transform:uppercase; margin-bottom:10px;">✅ Confermati (${confirmedList.length})</div>
+                    <div style="display:flex; flex-direction:column; gap:7px;">${confirmedHtml}</div>
+                </div>
+            `;
+
+            document.getElementById('boss-app-week-select')?.addEventListener('change', (e) => {
+                renderBossAppViews(activeAziendaId, { overrideWeekDate: e.target.value });
+            });
+
+            document.getElementById('boss-app-remind-btn')?.addEventListener('click', async (e) => {
+                const btn = e.currentTarget;
+                if (!missingNamesCache.length || !activeWeekDate) return;
+                btn.disabled = true;
+                btn.textContent = 'Invio solleciti...';
+                const settimanaStr = new Date(activeWeekDate).toLocaleDateString('it-IT');
+                let sent = 0;
+                if (window.TurniNotifications && window.TurniNotifications.notifyEmployees) {
+                    await Promise.allSettled(
+                        missingNamesCache.map(async (nome) => {
+                            await window.TurniNotifications.notifyEmployees({
+                                aziendaId: activeAziendaId,
+                                destinatario: nome,
+                                titolo: '🔔 Conferma i tuoi turni',
+                                messaggio: `Ricordati di aprire l'app e confermare i turni della settimana del ${settimanaStr}.`,
+                                tipo: 'sollecito_turni'
+                            });
+                            sent++;
+                        })
+                    );
+                }
+                notify('🔔 Sollecito inviato', `Avviso mandato a ${sent} dipendenti.`);
+                btn.disabled = false;
+                btn.textContent = `🔔 Sollecita chi manca (${missingNamesCache.length})`;
+            });
+
+            document.getElementById('boss-app-reset-btn')?.addEventListener('click', async () => {
+                if (!activeWeekDate) return;
+                if (!confirm('Vuoi resettare tutte le conferme di questa settimana?')) return;
+                const { error } = await supabaseClient
+                    .from('conferme_turni')
+                    .delete()
+                    .eq('azienda_id', activeAziendaId)
+                    .eq('data_lunedi', activeWeekDate);
+                if (error) {
+                    notify('Errore', error.message);
+                } else {
+                    notify('🔄 Reset completato', 'I dipendenti dovranno riconfermare i turni.');
+                    renderBossAppViews(activeAziendaId);
+                }
+            });
+        }
+
+        // --- 2. VISTA PRESENTI LIVE & ULTIME TIMBRATURE ---
+        if (presentiEl) {
+            const activeHtml = (activeShifts && activeShifts.length > 0)
+                ? activeShifts.map(t => {
+                    const ing = new Date(t.ingresso);
+                    const timeStr = ing.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+                    return `<div style="display:flex; justify-content:space-between; align-items:center; padding:11px 0; border-bottom:1px solid #f1f5f9;">
+                        <span style="font-weight:700; color:#0f172a; font-size:15px;">👤 ${esc(t.nome_dipendente)}</span>
+                        <span style="background:#dcfce7; color:#15803d; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700;">Entrato ${timeStr}</span>
+                    </div>`;
+                }).join('')
+                : '<div style="font-size:14px; color:#64748b; text-align:center; padding:14px;">Nessuno risulta timbrato in entrata al momento.</div>';
+
+            const recentHtml = (recentShifts && recentShifts.length > 0)
+                ? recentShifts.map(t => {
+                    const ing = new Date(t.ingresso);
+                    const dStr = ing.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
+                    const iStr = ing.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+                    const uStr = t.uscita ? new Date(t.uscita).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : 'In corso';
+                    const autoBadge = t.chiusa_automaticamente ? ' <span style="background:#fef3c7; color:#b45309; padding:1px 5px; border-radius:5px; font-size:10px; font-weight:700;">⚠️ Auto</span>' : '';
+                    return `<div style="display:flex; justify-content:space-between; align-items:center; padding:9px 0; border-bottom:1px solid #f1f5f9; font-size:13.5px;">
+                        <div>
+                            <div style="font-weight:600; color:#1e293b;">${esc(t.nome_dipendente)}${autoBadge}</div>
+                            <div style="font-size:11.5px; color:#64748b;">${dStr}</div>
+                        </div>
+                        <div style="font-weight:700; color:${t.uscita ? '#334155' : '#10b981'};">${iStr} - ${uStr}</div>
+                    </div>`;
+                }).join('')
+                : '<div style="font-size:13px; color:#64748b; text-align:center; padding:10px;">Nessuna timbratura recente.</div>';
+
+            presentiEl.innerHTML = `
+                <div style="background:white; border:1px solid #e2e8f0; border-radius:18px; padding:16px; margin-bottom:16px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <div style="font-size:13px; font-weight:700; color:#15803d; text-transform:uppercase;">🟢 A lavoro adesso (${(activeShifts || []).length})</div>
+                        <button id="boss-app-refresh-presenti" type="button" style="background:#f1f5f9; border:none; border-radius:8px; padding:6px 10px; font-size:12px; font-weight:600; cursor:pointer;">🔄 Aggiorna</button>
+                    </div>
                     ${activeHtml}
                 </div>
 
-                <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:16px; padding:16px;">
-                    <h3 style="margin:0 0 10px; font-size:16px; color:#0f172a;">🏖️ Richieste assenze in attesa (${(pendingAbs || []).length})</h3>
-                    ${absHtml}
+                <div style="background:white; border:1px solid #e2e8f0; border-radius:18px; padding:16px;">
+                    <div style="font-size:13px; font-weight:700; color:#475569; text-transform:uppercase; margin-bottom:8px;">🕒 Ultime 15 timbrature</div>
+                    ${recentHtml}
                 </div>
-            </div>
-        `;
+            `;
 
-        // Bind eventi dinamici
-        document.getElementById('boss-week-select')?.addEventListener('change', (e) => {
-            refreshBossOverview(e.target.value);
-        });
+            document.getElementById('boss-app-refresh-presenti')?.addEventListener('click', () => {
+                renderBossAppViews(activeAziendaId);
+            });
+        }
 
-        document.getElementById('boss-enable-push-btn')?.addEventListener('click', async (e) => {
-            const btn = e.currentTarget;
-            btn.disabled = true;
-            btn.textContent = 'Attivazione...';
-            try {
-                if (window.TurniNotifications && window.TurniNotifications.subscribeAdminPush) {
-                    await window.TurniNotifications.subscribeAdminPush(activeAziendaId);
-                    showInlineNotice('✅ Notifiche Capo attivate su questo dispositivo!', '#10b981');
-                    refreshBossOverview();
-                }
-            } catch (err) {
-                showInlineNotice(err.message || 'Errore attivazione notifiche', '#ef4444');
-                btn.disabled = false;
-                btn.textContent = 'Attiva Ora';
-            }
-        });
+        // --- 3. VISTA ASSENZE IN ATTESA ---
+        if (assenzeEl) {
+            const absHtml = (pendingAbs && pendingAbs.length > 0)
+                ? pendingAbs.map(a => {
+                    const startStr = new Date(a.data_inizio).toLocaleDateString('it-IT');
+                    const endStr = new Date(a.data_fine).toLocaleDateString('it-IT');
+                    const periodo = a.data_inizio === a.data_fine ? startStr : `${startStr} - ${endStr}`;
+                    return `<div style="background:white; border:1px solid #e2e8f0; border-radius:16px; padding:16px; margin-bottom:12px; box-shadow:0 4px 12px rgba(0,0,0,0.03);">
+                        <div style="font-weight:800; font-size:16px; color:#0f172a; margin-bottom:4px;">${esc(a.nome_dipendente)}</div>
+                        <div style="font-size:13px; color:#475569; margin-bottom:12px;">📅 ${periodo} • ${esc(a.turno_specifico || 'TUTTI')}${a.motivo ? `<br>💬 <em>"${esc(a.motivo)}"</em>` : ''}</div>
+                        <div style="display:flex; gap:10px;">
+                            <button type="button" class="boss-app-abs-btn" data-id="${esc(a.id)}" data-name="${esc(a.nome_dipendente)}" data-turno="${esc(a.turno_specifico || 'TUTTI')}" data-date="${esc(periodo)}" data-status="APPROVATA" style="flex:1; background:#10b981; color:white; border:none; border-radius:12px; padding:12px; font-size:14px; font-weight:700; cursor:pointer;">✅ Approva</button>
+                            <button type="button" class="boss-app-abs-btn" data-id="${esc(a.id)}" data-name="${esc(a.nome_dipendente)}" data-turno="${esc(a.turno_specifico || 'TUTTI')}" data-date="${esc(periodo)}" data-status="RIFIUTATA" style="flex:1; background:#ef4444; color:white; border:none; border-radius:12px; padding:12px; font-size:14px; font-weight:700; cursor:pointer;">❌ Rifiuta</button>
+                        </div>
+                    </div>`;
+                }).join('')
+                : '<div class="empty-state"><div class="empty-icon">✨</div><div>Nessuna richiesta di assenza in attesa.</div></div>';
 
-        document.getElementById('boss-remind-missing-btn')?.addEventListener('click', async (e) => {
-            const btn = e.currentTarget;
-            if (!missingNamesCache.length || !activeWeekDate) return;
-            btn.disabled = true;
-            btn.textContent = 'Invio solleciti...';
-            const settimanaStr = new Date(activeWeekDate).toLocaleDateString('it-IT');
-            let sent = 0;
-            if (window.TurniNotifications && window.TurniNotifications.notifyEmployees) {
-                await Promise.allSettled(
-                    missingNamesCache.map(async (nome) => {
-                        await window.TurniNotifications.notifyEmployees({
-                            aziendaId: activeAziendaId,
-                            destinatario: nome,
-                            titolo: '🔔 Conferma i tuoi turni',
-                            messaggio: `Ricordati di aprire l'app e confermare i turni della settimana del ${settimanaStr}.`,
-                            tipo: 'sollecito_turni'
-                        });
-                        sent++;
-                    })
-                );
-            }
-            showInlineNotice(`🔔 Sollecito inviato a ${sent} dipendenti!`, '#10b981');
-            btn.disabled = false;
-            btn.textContent = `🔔 Sollecita chi manca (${missingNamesCache.length})`;
-        });
+            assenzeEl.innerHTML = absHtml;
 
-        document.getElementById('boss-reset-confirms-btn')?.addEventListener('click', async () => {
-            if (!activeWeekDate) return;
-            if (!confirm('Vuoi resettare tutte le conferme di questa settimana? I dipendenti dovranno riconfermare dopo eventuali modifiche.')) return;
-            const { error } = await supabaseClient
-                .from('conferme_turni')
-                .delete()
-                .eq('azienda_id', activeAziendaId)
-                .eq('data_lunedi', activeWeekDate);
-            if (error) {
-                showInlineNotice('Errore reset conferme: ' + error.message, '#ef4444');
-            } else {
-                showInlineNotice('🔄 Conferme resettate.', '#3b82f6');
-                refreshBossOverview();
-            }
-        });
-
-        container.querySelectorAll('.boss-abs-btn').forEach(btn => {
-            btn.addEventListener('click', async () => {
-                const absId = btn.dataset.id;
-                const newStatus = btn.dataset.status;
-                if (typeof window.gestisciAssenza === 'function') {
-                    await window.gestisciAssenza(absId, newStatus);
-                    refreshBossOverview();
-                } else {
+            assenzeEl.querySelectorAll('.boss-app-abs-btn').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    const { id, name, turno, date, status } = btn.dataset;
+                    btn.disabled = true;
                     const { error } = await supabaseClient
                         .from('assenze_globali')
-                        .update({ stato: newStatus })
-                        .eq('id', absId)
+                        .update({ stato: status })
+                        .eq('id', id)
                         .eq('azienda_id', activeAziendaId);
-                    if (!error) {
-                        showInlineNotice(`Richiesta ${newStatus.toLowerCase()}!`, '#10b981');
-                        refreshBossOverview();
+
+                    if (error) {
+                        notify('Errore', error.message);
+                        btn.disabled = false;
+                        return;
                     }
-                }
+
+                    if (window.TurniNotifications && window.TurniNotifications.notifyEmployees) {
+                        const isApproved = status === 'APPROVATA';
+                        window.TurniNotifications.notifyEmployees({
+                            aziendaId: activeAziendaId,
+                            destinatario: name,
+                            titolo: isApproved ? '✅ Richiesta Approvata' : '❌ Richiesta Rifiutata',
+                            messaggio: `La tua richiesta (${turno}) per ${date} è stata ${status.toLowerCase()}.`,
+                            tipo: isApproved ? 'assenza_approvata' : 'assenza_rifiutata'
+                        });
+                    }
+
+                    notify(status === 'APPROVATA' ? '✅ Approvata' : '❌ Rifiutata', `Notifica inviata a ${name}.`);
+                    renderBossAppViews(activeAziendaId);
+                });
             });
-        });
+        }
     } catch (err) {
-        console.error('Errore Riepilogo Capo:', err);
-        container.innerHTML = `<div style="color:#ef4444; text-align:center; padding:24px;">Errore caricamento riepilogo: ${esc(err.message || err)}</div>`;
+        console.error('Errore Boss App Views:', err);
+        if (confermeEl) {
+            confermeEl.innerHTML = `<div style="color:#ef4444; text-align:center; padding:20px;">Errore caricamento: ${esc(err.message || err)}</div>`;
+        }
     }
 }
 
 if (typeof window !== 'undefined') {
     window.TurniBossOverview = {
-        openBossOverview,
-        refreshBossOverview,
-        isBossOverviewOpen
+        renderBossAppViews
     };
 }

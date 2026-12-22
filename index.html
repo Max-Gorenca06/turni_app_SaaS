@@ -442,7 +442,6 @@
     
     <div class="controls" style="margin-top: 20px; display: flex; flex-direction: column; gap: 8px;">
       <button class="btn" id="publishBtn" style="background: #ff9800; border: none; font-weight: bold; color: white;">🚀 Pubblica sull'App</button>
-      <button class="btn" id="bossOverviewBtn" style="background: linear-gradient(135deg, #0f172a, #2563eb); border: none; font-weight: bold; color: white;">📱 Riepilogo Capo & Conferme</button>
       <a href="app_dipendente.html" target="_blank" class="btn" style="background: #10b981; border: none; font-weight: bold; color: white; text-decoration: none; text-align: center;">📱 Apri App Dipendenti</a>
       <button class="btn secondary" id="resetBtn">Svuota Griglia</button>
       <button class="btn secondary" id="copyPrevBtn" style="background: #17a2b8; color: white; border: none;">📄 Copia Settimana Prec.</button>
@@ -492,7 +491,6 @@
         <button id="mobile-prev-day" class="btn secondary">&lt;</button>
         <h2 id="mobile-current-day">Oggi - Lunedì 13</h2>
         <button id="mobile-next-day" class="btn secondary">&gt;</button>
-        <button id="mobile-boss-overview-btn" class="btn" style="padding: 5px 10px; font-size: 12px; background: #0f172a; color: white; border: none;" title="Riepilogo Capo">📱</button>
       </div>
       <div id="mobile-cards-container"></div>
     </div>
@@ -624,32 +622,13 @@
     </div>
   </div>
 
-  <script type="module" src="js/config.js?v=8"></script>
-  <script type="module" src="js/modules/auth.js?v=8"></script>
-  <script type="module" src="js/modules/notifications.js?v=8"></script>
-  <script type="module" src="js/modules/export.js?v=8"></script>
-  <script type="module" src="js/modules/timbrature.js?v=8"></script>
-  <script type="module" src="js/modules/stats.js?v=8"></script>
-  <script type="module" src="js/modules/boss_overview.js?v=8"></script>
-  <script src="script.js?v=8"></script>
-
-  <!-- MODALE RIEPILOGO RAPIDO CAPO & CONFERME TURNI -->
-  <div id="boss-overview-modal" class="modal" style="display:none; position:fixed; z-index:9200; left:0; top:0; width:100%; height:100%; background:rgba(15,23,42,0.55); justify-content:center; align-items:center; padding:12px; box-sizing:border-box;">
-    <div class="modal-content" style="background:#f8fafc; padding:20px; border-radius:18px; width:100%; max-width:620px; max-height:90vh; overflow-y:auto; box-shadow:0 20px 40px rgba(0,0,0,0.25); box-sizing:border-box;">
-      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:12px; margin-bottom:14px;">
-        <div>
-          <h2 style="margin:0; font-size:20px; color:#0f172a;">📱 Riepilogo Capo</h2>
-          <p style="margin:2px 0 0; font-size:12px; color:#64748b;">Conferme turni, presenze live e assenze da approvare</p>
-        </div>
-        <div style="display:flex; align-items:center; gap:8px;">
-          <button id="boss-refresh-btn" type="button" style="background:#e2e8f0; border:none; border-radius:8px; width:34px; height:34px; cursor:pointer; font-size:16px;" title="Aggiorna">🔄</button>
-          <span class="close-button" id="close-boss-overview-modal" style="position:static; font-size:26px; cursor:pointer; color:#64748b; line-height:1;">&times;</span>
-        </div>
-      </div>
-      <div id="boss-overview-toast" style="display:none; background:#f1f5f9; border-radius:10px; padding:9px 12px; font-size:13px; font-weight:600; margin-bottom:12px; text-align:center;"></div>
-      <div id="boss-overview-body"></div>
-    </div>
-  </div>
+  <script type="module" src="js/config.js?v=9"></script>
+  <script type="module" src="js/modules/auth.js?v=9"></script>
+  <script type="module" src="js/modules/notifications.js?v=9"></script>
+  <script type="module" src="js/modules/export.js?v=9"></script>
+  <script type="module" src="js/modules/timbrature.js?v=9"></script>
+  <script type="module" src="js/modules/stats.js?v=9"></script>
+  <script src="script.js?v=9"></script>
 
   <!-- MODALE STATISTICHE -->
   <div id="stats-modal" class="modal">

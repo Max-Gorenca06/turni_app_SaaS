@@ -8,6 +8,98 @@ let allProfiles = [];
 let currentProfile = null;
 let currentStatus = null; // for timbratore
 let lastRecordId = null;
+let isBossMode = false;
+let bossAziende = [];
+let bossUser = null;
+
+function setActiveTab(targetId) {
+    const navItems = document.querySelectorAll('.nav-item');
+    const views = document.querySelectorAll('.view');
+    navItems.forEach(n => n.classList.toggle('active', n.dataset.target === targetId));
+    views.forEach(v => v.classList.toggle('active', v.id === targetId));
+}
+
+async function fetchBossAziende(userId) {
+    const { data: rpcAz, error: rpcErr } = await supabaseClient.rpc('get_my_aziende');
+    if (!rpcErr && Array.isArray(rpcAz)) return rpcAz;
+
+    const { data: profList } = await supabaseClient
+        .from('profili')
+        .select('azienda_id')
+        .eq('id', userId);
+    const ids = (profList || []).map(p => p.azienda_id).filter(Boolean);
+    if (ids.length === 0) return [];
+    const { data: azList } = await supabaseClient.from('aziende').select('*').in('id', ids);
+    return azList || [];
+}
+
+function makeBossProfile(user, az) {
+    return {
+        id: user.id,
+        azienda_id: az.id,
+        name: 'ADMIN',
+        email: user.email || '',
+        reparto: 'Responsabile',
+        role: 'Responsabile',
+        nome_ristorante: az.nome_ristorante || 'Attività',
+        aziende: {
+            nome_ristorante: az.nome_ristorante || 'Attività',
+            moduli_attivi: az.moduli_attivi || null
+        }
+    };
+}
+
+function enterBossMode(user, aziende) {
+    isBossMode = true;
+    bossUser = user;
+    bossAziende = aziende;
+    currentProfile = makeBossProfile(user, aziende[0]);
+
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app-screen').style.display = 'flex';
+
+    const select = document.getElementById('azienda-select');
+    select.innerHTML = '';
+    aziende.forEach(az => {
+        const opt = document.createElement('option');
+        opt.value = az.id;
+        opt.textContent = az.nome_ristorante || 'Attività';
+        if (az.id === currentProfile.azienda_id) opt.selected = true;
+        select.appendChild(opt);
+    });
+
+    // Nascondi tab dipendente, mostra tab Capo
+    ['nav-turni', 'nav-timbratore', 'nav-richieste'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+    });
+    ['nav-boss-conferme', 'nav-boss-presenti', 'nav-boss-assenze'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'flex';
+    });
+
+    const gridLink = document.getElementById('boss-open-grid-link');
+    if (gridLink) gridLink.style.display = 'block';
+
+    const pushCard = document.getElementById('mod-notifiche-card');
+    if (pushCard) pushCard.style.display = 'block';
+
+    updateProfileView();
+    setActiveTab('view-boss-conferme');
+    loadBossData();
+}
+
+async function loadBossData() {
+    if (!isBossMode || !currentProfile) return;
+    if (window.TurniBossOverview && window.TurniBossOverview.renderBossAppViews) {
+        window.TurniBossOverview.renderBossAppViews(currentProfile.azienda_id, {
+            onToast: showEmployeeToast
+        });
+    }
+    loadNotifications();
+    setupRealtimeChannel();
+    maybeShowPushPrompt();
+}
 
 function normalizeProfile(p) {
     if (!p) return p;
@@ -29,9 +121,26 @@ function normalizeProfile(p) {
     };
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+    const savedMode = localStorage.getItem('tc_app_mode');
     const savedProfiles = localStorage.getItem('tc_employee_profiles');
-    if (savedProfiles) {
+
+    if (savedMode === 'boss' || !savedProfiles) {
+        try {
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (session && session.user) {
+                const aziende = await fetchBossAziende(session.user.id);
+                if (aziende.length > 0) {
+                    localStorage.setItem('tc_app_mode', 'boss');
+                    enterBossMode(session.user, aziende);
+                }
+            }
+        } catch (e) {
+            console.warn('Errore ripristino sessione capo:', e);
+        }
+    }
+
+    if (!isBossMode && savedProfiles) {
         try {
             allProfiles = JSON.parse(savedProfiles).map(normalizeProfile);
             currentProfile = allProfiles[0];
@@ -78,14 +187,30 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             if (staffData && staffData.length > 0) {
+                isBossMode = false;
+                localStorage.removeItem('tc_app_mode');
                 allProfiles = staffData.map(normalizeProfile);
                 currentProfile = allProfiles[0];
                 localStorage.setItem('tc_employee_profiles', JSON.stringify(allProfiles));
                 showApp();
                 loadData();
             } else {
-                err.textContent = 'Credenziali non valide.';
-                err.style.display = 'block';
+                // Se non è un dipendente, prova accesso come Responsabile/Capo (Supabase Auth)
+                const { data: authData, error: authErr } = await supabaseClient.auth.signInWithPassword({ email, password });
+                if (!authErr && authData && authData.user) {
+                    const aziende = await fetchBossAziende(authData.user.id);
+                    if (aziende.length > 0) {
+                        localStorage.removeItem('tc_employee_profiles');
+                        localStorage.setItem('tc_app_mode', 'boss');
+                        enterBossMode(authData.user, aziende);
+                    } else {
+                        err.textContent = 'Nessuna attività associata a questo account.';
+                        err.style.display = 'block';
+                    }
+                } else {
+                    err.textContent = 'Credenziali non valide.';
+                    err.style.display = 'block';
+                }
             }
         } catch (e) {
             console.error(e);
@@ -97,21 +222,18 @@ document.addEventListener('DOMContentLoaded', () => {
         btn.disabled = false;
     });
 
-    document.getElementById('logout-btn').addEventListener('click', () => {
+    document.getElementById('logout-btn').addEventListener('click', async () => {
         localStorage.removeItem('tc_employee_profiles');
+        localStorage.removeItem('tc_app_mode');
+        try { await supabaseClient.auth.signOut(); } catch (_) {}
         window.location.reload();
     });
 
     const navItems = document.querySelectorAll('.nav-item');
-    const views = document.querySelectorAll('.view');
 
     navItems.forEach(item => {
         item.addEventListener('click', () => {
-            navItems.forEach(n => n.classList.remove('active'));
-            views.forEach(v => v.classList.remove('active'));
-            
-            item.classList.add('active');
-            document.getElementById(item.dataset.target).classList.add('active');
+            setActiveTab(item.dataset.target);
         });
     });
 
@@ -125,6 +247,15 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('absence-form').addEventListener('submit', submitAbsence);
     
     document.getElementById('azienda-select').addEventListener('change', (e) => {
+        if (isBossMode) {
+            const az = bossAziende.find(a => String(a.id) === String(e.target.value));
+            if (az && bossUser) {
+                currentProfile = makeBossProfile(bossUser, az);
+                updateProfileView();
+                loadBossData();
+            }
+            return;
+        }
         currentProfile = allProfiles.find(p => String(p.azienda_id) === String(e.target.value));
         applyModules();
         updateProfileView();
@@ -133,8 +264,20 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function showApp() {
+    isBossMode = false;
     document.getElementById('login-screen').style.display = 'none';
     document.getElementById('app-screen').style.display = 'flex';
+
+    // Mostra tab dipendente, nascondi tab Capo
+    ['nav-boss-conferme', 'nav-boss-presenti', 'nav-boss-assenze'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+    });
+    const gridLink = document.getElementById('boss-open-grid-link');
+    if (gridLink) gridLink.style.display = 'none';
+    const navTurni = document.getElementById('nav-turni');
+    if (navTurni) navTurni.style.display = 'flex';
+    setActiveTab('view-turni');
     
     const select = document.getElementById('azienda-select');
     select.innerHTML = '';
@@ -186,10 +329,11 @@ async function applyModules() {
 }
 
 function updateProfileView() {
-    document.getElementById('user-name').textContent = currentProfile.name.split(' ')[0];
-    document.getElementById('user-avatar').textContent = currentProfile.name.charAt(0).toUpperCase();
+    const displayName = isBossMode ? (currentProfile.email ? currentProfile.email.split('@')[0] : 'Capo') : currentProfile.name.split(' ')[0];
+    document.getElementById('user-name').textContent = displayName;
+    document.getElementById('user-avatar').textContent = displayName.charAt(0).toUpperCase();
     
-    document.getElementById('prof-name').textContent = currentProfile.name;
+    document.getElementById('prof-name').textContent = isBossMode ? 'Responsabile (ADMIN)' : currentProfile.name;
     document.getElementById('prof-email').textContent = currentProfile.email || 'N/D';
     document.getElementById('prof-reparto').textContent = currentProfile.reparto || currentProfile.role || 'N/D';
 
@@ -731,11 +875,12 @@ function showEmployeeToast(title, message) {
 async function loadNotifications() {
     if (!currentProfile || !currentProfile.azienda_id) return;
     try {
+        const destFilter = isBossMode ? ['ADMIN'] : ['TUTTI', currentProfile.name];
         const { data, error } = await supabaseClient
             .from('notifiche')
             .select('*')
             .eq('azienda_id', currentProfile.azienda_id)
-            .in('destinatario', ['TUTTI', currentProfile.name])
+            .in('destinatario', destFilter)
             .order('created_at', { ascending: false })
             .limit(25);
 
@@ -825,14 +970,23 @@ function setupRealtimeChannel() {
             (payload) => {
                 const n = payload.new;
                 if (!n) return;
-                if (n.destinatario === 'TUTTI' || n.destinatario === currentProfile.name) {
+                const match = isBossMode
+                    ? n.destinatario === 'ADMIN'
+                    : (n.destinatario === 'TUTTI' || n.destinatario === currentProfile.name);
+                if (match) {
                     showEmployeeToast(n.titolo, n.messaggio);
                     if (window.TurniNotifications && window.TurniNotifications.triggerLocalOSNotification) {
                         window.TurniNotifications.triggerLocalOSNotification(n.titolo, n.messaggio);
                     }
                     loadNotifications();
-                    loadShifts();
-                    loadAbsences();
+                    if (isBossMode) {
+                        if (window.TurniBossOverview && window.TurniBossOverview.renderBossAppViews) {
+                            window.TurniBossOverview.renderBossAppViews(currentProfile.azienda_id);
+                        }
+                    } else {
+                        loadShifts();
+                        loadAbsences();
+                    }
                 }
             }
         )
@@ -845,19 +999,27 @@ function setupRealtimeChannel() {
                 filter: `azienda_id=eq.${currentProfile.azienda_id}`
             },
             () => {
-                loadShifts();
+                if (isBossMode && window.TurniBossOverview) {
+                    window.TurniBossOverview.renderBossAppViews(currentProfile.azienda_id);
+                } else {
+                    loadShifts();
+                }
             }
         )
         .on(
             'postgres_changes',
             {
-                event: 'UPDATE',
+                event: '*',
                 schema: 'public',
                 table: 'assenze_globali',
                 filter: `azienda_id=eq.${currentProfile.azienda_id}`
             },
             () => {
-                loadAbsences();
+                if (isBossMode && window.TurniBossOverview) {
+                    window.TurniBossOverview.renderBossAppViews(currentProfile.azienda_id);
+                } else {
+                    loadAbsences();
+                }
             }
         )
         .on(
@@ -869,7 +1031,25 @@ function setupRealtimeChannel() {
                 filter: `azienda_id=eq.${currentProfile.azienda_id}`
             },
             () => {
-                loadShifts();
+                if (isBossMode && window.TurniBossOverview) {
+                    window.TurniBossOverview.renderBossAppViews(currentProfile.azienda_id);
+                } else {
+                    loadShifts();
+                }
+            }
+        )
+        .on(
+            'postgres_changes',
+            {
+                event: '*',
+                schema: 'public',
+                table: 'timbrature',
+                filter: `azienda_id=eq.${currentProfile.azienda_id}`
+            },
+            () => {
+                if (isBossMode && window.TurniBossOverview) {
+                    window.TurniBossOverview.renderBossAppViews(currentProfile.azienda_id);
+                }
             }
         )
         .subscribe();
@@ -955,32 +1135,36 @@ async function subscribeToPush() {
     try {
         if (!('serviceWorker' in navigator)) throw new Error('Service Worker non supportato');
 
-        if ('Notification' in window && Notification.permission === 'default') {
-            const perm = await Notification.requestPermission();
-            if (perm !== 'granted') throw new Error('Permesso negato');
-        } else if ('Notification' in window && Notification.permission === 'denied') {
-            throw new Error('Permesso negato');
-        }
-        
-        await navigator.serviceWorker.register('./sw.js');
-        const registration = await navigator.serviceWorker.ready;
-        
-        let subscription = await registration.pushManager.getSubscription();
-        if (!subscription) {
-            subscription = await registration.pushManager.subscribe({
-                userVisibleOnly: true,
-                applicationServerKey: urlBase64ToUint8Array(PUBLIC_VAPID_KEY)
-            });
-        }
+        if (isBossMode && window.TurniNotifications && window.TurniNotifications.subscribeAdminPush) {
+            await window.TurniNotifications.subscribeAdminPush(currentProfile.azienda_id);
+        } else {
+            if ('Notification' in window && Notification.permission === 'default') {
+                const perm = await Notification.requestPermission();
+                if (perm !== 'granted') throw new Error('Permesso negato');
+            } else if ('Notification' in window && Notification.permission === 'denied') {
+                throw new Error('Permesso negato');
+            }
+            
+            await navigator.serviceWorker.register('./sw.js');
+            const registration = await navigator.serviceWorker.ready;
+            
+            let subscription = await registration.pushManager.getSubscription();
+            if (!subscription) {
+                subscription = await registration.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: urlBase64ToUint8Array(PUBLIC_VAPID_KEY)
+                });
+            }
 
-        // Save to Supabase
-        const { error } = await supabaseClient.from('push_subscriptions').insert([{
-            azienda_id: String(currentProfile.azienda_id),
-            nome_dipendente: currentProfile.name,
-            subscription: subscription
-        }]);
+            // Save to Supabase
+            const { error } = await supabaseClient.from('push_subscriptions').insert([{
+                azienda_id: String(currentProfile.azienda_id),
+                nome_dipendente: currentProfile.name,
+                subscription: subscription
+            }]);
 
-        if (error) throw error;
+            if (error) throw error;
+        }
 
         if (btn) {
             btn.textContent = 'Notifiche Attive ✓';

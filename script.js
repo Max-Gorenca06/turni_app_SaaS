@@ -213,21 +213,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     </div>
                     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                         <button class="btn open-azienda-btn" style="flex: 1; padding: 10px; font-size: 13px; background: #3b82f6; border-radius: 6px;">Apri Turni</button>
-                        <button type="button" class="btn boss-summary-card-btn" style="padding: 10px 12px; font-size: 13px; background: #0f172a; color: white; border-radius: 6px;" data-id="${az.id}" title="Riepilogo Capo & Conferme">📱 Riepilogo</button>
-                        <a href="app_dipendente.html" target="_blank" class="btn open-emp-app-btn" onclick="event.stopPropagation();" style="padding: 10px 12px; font-size: 13px; background: #10b981; color: white; text-decoration: none; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center;" title="Apri App Dipendenti">App</a>
+                        <a href="app_dipendente.html" target="_blank" class="btn open-emp-app-btn" onclick="event.stopPropagation();" style="padding: 10px 12px; font-size: 13px; background: #10b981; color: white; text-decoration: none; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center;" title="Apri App Dipendenti">📱 App</a>
                         <button class="btn secondary edit-azienda-btn" style="padding: 10px; font-size: 13px; border-radius: 6px;" data-id="${az.id}">⚙️</button>
                     </div>
                 `;
                 
                 card.addEventListener('click', async (e) => {
-                    if (e.target.classList.contains('boss-summary-card-btn') || e.target.closest('.boss-summary-card-btn')) {
-                        e.stopPropagation();
-                        currentAziendaId = az.id;
-                        if (window.TurniBossOverview && window.TurniBossOverview.openBossOverview) {
-                            window.TurniBossOverview.openBossOverview(az.id);
-                        }
-                        return;
-                    }
                     if (e.target.classList.contains('edit-azienda-btn') || e.target.closest('.edit-azienda-btn')) {
                         e.stopPropagation();
                         currentAziendaId = az.id;
@@ -989,11 +980,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         const msg = `🔔 Nuova richiesta di assenza da ${nuova.nome_dipendente}`;
                         showToast(msg);
                         if (window.TurniNotifications && window.TurniNotifications.triggerLocalOSNotification) {
-                            window.TurniNotifications.triggerLocalOSNotification('Nuova Richiesta Assenza', msg, './index.html');
+                            window.TurniNotifications.triggerLocalOSNotification('Nuova Richiesta Assenza', msg, './app_dipendente.html');
                         }
-                    }
-                    if (window.TurniBossOverview && window.TurniBossOverview.isBossOverviewOpen && window.TurniBossOverview.isBossOverviewOpen()) {
-                        window.TurniBossOverview.refreshBossOverview();
                     }
                 }
             )
@@ -1010,21 +998,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (!n || n.destinatario !== 'ADMIN') return;
                     showToast(`${n.titolo} — ${n.messaggio}`);
                     if (window.TurniNotifications && window.TurniNotifications.triggerLocalOSNotification) {
-                        window.TurniNotifications.triggerLocalOSNotification(n.titolo, n.messaggio, './index.html');
-                    }
-                }
-            )
-            .on(
-                'postgres_changes',
-                {
-                    event: '*',
-                    schema: 'public',
-                    table: 'conferme_turni',
-                    filter: `azienda_id=eq.${currentAziendaId}`
-                },
-                () => {
-                    if (window.TurniBossOverview && window.TurniBossOverview.isBossOverviewOpen && window.TurniBossOverview.isBossOverviewOpen()) {
-                        window.TurniBossOverview.refreshBossOverview();
+                        window.TurniNotifications.triggerLocalOSNotification(n.titolo, n.messaggio, './app_dipendente.html');
                     }
                 }
             )
@@ -2244,18 +2218,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         
         document.getElementById('btn-logout')?.addEventListener('click', effettuaLogout);
-        document.getElementById('bossOverviewBtn')?.addEventListener('click', () => {
-            if (!currentAziendaId) return;
-            if (window.TurniBossOverview && window.TurniBossOverview.openBossOverview) {
-                window.TurniBossOverview.openBossOverview(currentAziendaId, elements.startDatePicker?.value);
-            }
-        });
-        document.getElementById('mobile-boss-overview-btn')?.addEventListener('click', () => {
-            if (!currentAziendaId) return;
-            if (window.TurniBossOverview && window.TurniBossOverview.openBossOverview) {
-                window.TurniBossOverview.openBossOverview(currentAziendaId, elements.startDatePicker?.value);
-            }
-        });
         document.getElementById('btn-support')?.addEventListener('click', () => {
             alert("Il tuo piano include Assistenza Priority.\n\n📞 WhatsApp Dedicato: +39 333 1234567\n✉️ Email Priority: vip@turnicloud.pro\n\nSiamo attivi quasi 24/7. Scrivici in qualsiasi momento!");
         });
