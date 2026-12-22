@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TurniCloud.PRO — Presentazione Completa Funzionalità</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #3b82f6;
+      --primary-dark: #2563eb;
+      --accent: #8b5cf6;
+      --ink: #0f172a;
+      --ink-soft: #334155;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --surface: #ffffff;
+      --bg: #f8fafc;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --pink: #e91e63;
+      --indigo: #6366f1;
+      --radius: 18px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Barra azioni fissa (nascosta in stampa) */
+    .action-bar {
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+      padding: 12px 24px;
+    }
+
+    .action-bar-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 19px;
+      color: var(--ink);
+      text-decoration: none;
+    }
+
+    .brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.25);
+    }
+
+    .brand span.pro {
+      color: var(--primary);
+    }
+
+    .action-buttons {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-action {
+      appearance: none;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+
+    .btn-action:active {
+      transform: scale(0.98);
+    }
+
+    .btn-pdf {
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(59, 130, 246, 0.28);
+    }
+
+    .btn-pdf:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px rgba(59, 130, 246, 0.35);
+    }
+
+    .btn-wa {
+      background: #16a34a;
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(22, 163, 74, 0.22);
+    }
+
+    .btn-wa:hover {
+      background: #15803d;
+      transform: translateY(-1px);
+    }
+
+    .btn-wa.copied {
+      background: var(--ink);
+    }
+
+    /* Container principale */
+    .page {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 36px 24px 72px;
+    }
+
+    /* Hero */
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #233876 100%);
+      color: #ffffff;
+      border-radius: 26px;
+      padding: 56px 48px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 24px 50px rgba(15, 23, 42, 0.16);
+      margin-bottom: 42px;
+    }
+
+    .hero::before {
+      content: "";
+      position: absolute;
+      width: 420px;
+      height: 420px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(139, 92, 246, 0.32), transparent 68%);
+      top: -160px;
+      right: -120px;
+      pointer-events: none;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      width: 340px;
+      height: 340px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(59, 130, 246, 0.28), transparent 70%);
+      bottom: -150px;
+      left: -80px;
+      pointer-events: none;
+    }
+
+    .hero-inner {
+      position: relative;
+      z-index: 1;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #dbeafe;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+    }
+
+    .hero h1 {
+      font-size: clamp(32px, 4.4vw, 48px);
+      line-height: 1.1;
+      letter-spacing: -0.025em;
+      margin: 0 0 18px;
+      max-width: 780px;
+    }
+
+    .hero h1 .grad {
+      background: linear-gradient(90deg, #60a5fa, #c4b5fd);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .hero p.lead {
+      font-size: 18px;
+      color: #cbd5e1;
+      max-width: 700px;
+      margin: 0 0 32px;
+    }
+
+    .hero-pills {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 14px;
+    }
+
+    .hero-pill {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      padding: 14px 16px;
+    }
+
+    .hero-pill strong {
+      display: block;
+      font-size: 15px;
+      color: #fff;
+      margin-bottom: 3px;
+    }
+
+    .hero-pill span {
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+
+    /* Titoli sezione */
+    .section {
+      margin-bottom: 48px;
+    }
+
+    .section-head {
+      margin-bottom: 24px;
+    }
+
+    .section-tag {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--primary-dark);
+      background: #dbeafe;
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    .section-head h2 {
+      font-size: clamp(24px, 3vw, 32px);
+      letter-spacing: -0.02em;
+      margin: 0 0 8px;
+      color: var(--ink);
+    }
+
+    .section-head p {
+      margin: 0;
+      font-size: 16px;
+      color: var(--muted);
+      max-width: 720px;
+    }
+
+    /* Griglia 6 aree funzionali */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 22px;
+    }
+
+    .feature-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 26px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .feature-card-head {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .feature-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      flex-shrink: 0;
+    }
+
+    .icon-blue { background: #dbeafe; color: #1d4ed8; }
+    .icon-green { background: #dcfce7; color: #15803d; }
+    .icon-indigo { background: #e0e7ff; color: #4338ca; }
+    .icon-pink { background: #fce7f3; color: #be185d; }
+    .icon-amber { background: #fef3c7; color: #b45309; }
+    .icon-slate { background: #e2e8f0; color: #0f172a; }
+
+    .feature-card h3 {
+      margin: 0;
+      font-size: 19px;
+      line-height: 1.25;
+      color: var(--ink);
+    }
+
+    .feature-card .subtitle {
+      margin: 2px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .feature-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .feature-list li {
+      position: relative;
+      padding-left: 22px;
+      font-size: 14.5px;
+      color: var(--ink-soft);
+    }
+
+    .feature-list li::before {
+      content: "✓";
+      position: absolute;
+      left: 0;
+      top: 0;
+      color: var(--success);
+      font-weight: 800;
+    }
+
+    .feature-list li strong {
+      color: var(--ink);
+    }
+
+    .badge-inline {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 6px;
+      background: #fef3c7;
+      color: #b45309;
+      border: 1px solid #fde68a;
+      vertical-align: middle;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88em;
+      background: #f1f5f9;
+      padding: 1px 6px;
+      border-radius: 5px;
+      color: #0f172a;
+    }
+
+    /* Galleria Screenshot */
+    .desktop-showcase {
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      margin-bottom: 36px;
+    }
+
+    .browser-frame {
+      background: var(--surface);
+      border: 1px solid #cbd5e1;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 18px 42px rgba(15, 23, 42, 0.08);
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .browser-bar {
+      background: #f1f5f9;
+      border-bottom: 1px solid var(--line);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .dots {
+      display: flex;
+      gap: 6px;
+    }
+
+    .dots span {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+    .dots .r { background: #ef4444; }
+    .dots .y { background: #f59e0b; }
+    .dots .g { background: #22c55e; }
+
+    .browser-url {
+      flex: 1;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 4px 12px;
+      font-size: 12px;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .browser-frame img {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #f8fafc;
+    }
+
+    .frame-caption {
+      padding: 14px 18px;
+      background: #fff;
+      border-top: 1px solid var(--line);
+      font-size: 14px;
+      color: var(--ink-soft);
+    }
+
+    .frame-caption strong {
+      color: var(--ink);
+    }
+
+    .phones-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .phone-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 20px 18px 18px;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .phone-frame {
+      max-width: 240px;
+      margin: 0 auto 14px;
+      background: #0f172a;
+      border-radius: 30px;
+      padding: 9px;
+      box-shadow: 0 16px 32px rgba(15, 23, 42, 0.18);
+    }
+
+    .phone-notch {
+      width: 76px;
+      height: 16px;
+      background: #0f172a;
+      border-radius: 0 0 12px 12px;
+      margin: 0 auto -12px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .phone-frame img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 22px;
+      background: #fff;
+    }
+
+    .phone-card h4 {
+      margin: 0 0 5px;
+      font-size: 16px;
+      color: var(--ink);
+    }
+
+    .phone-card p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    /* Come funziona in 3 passi */
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+
+    .step-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 26px 24px;
+      position: relative;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .step-num {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: #fff;
+      font-weight: 800;
+      font-size: 18px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+
+    .step-card h3 {
+      margin: 0 0 8px;
+      font-size: 18px;
+      color: var(--ink);
+    }
+
+    .step-card p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    /* Footer */
+    .footer {
+      background: #0f172a;
+      color: #cbd5e1;
+      border-radius: 22px;
+      padding: 32px 36px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .footer h3 {
+      margin: 0 0 6px;
+      color: #fff;
+      font-size: 20px;
+    }
+
+    .footer p {
+      margin: 0;
+      font-size: 14px;
+      color: #94a3b8;
+    }
+
+    .footer a.demo-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: #fff;
+      text-decoration: none;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    /* Toast copia */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 20px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.25);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 2000;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .features-grid,
+      .phones-grid,
+      .steps-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .hero {
+        padding: 36px 26px;
+      }
+    }
+
+    /* Stampa / PDF */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 12mm;
+      }
+
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      body {
+        background: #fff;
+        font-size: 12px;
+      }
+
+      .action-bar,
+      .toast {
+        display: none !important;
+      }
+
+      .page {
+        max-width: 100%;
+        padding: 0;
+      }
+
+      .hero {
+        box-shadow: none;
+        padding: 32px 30px;
+        margin-bottom: 24px;
+      }
+
+      .section {
+        margin-bottom: 26px;
+      }
+
+      .features-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+      }
+
+      .feature-card {
+        padding: 16px;
+        box-shadow: none;
+      }
+
+      .feature-list li {
+        font-size: 12px;
+      }
+
+      .phones-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+      }
+
+      .phone-frame {
+        max-width: 175px;
+        box-shadow: none;
+      }
+
+      .steps-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+      }
+
+      .browser-frame {
+        box-shadow: none;
+        page-break-inside: avoid;
+      }
+
+      .page-break {
+        break-before: page;
+        page-break-before: always;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Barra azioni superiore (nascosta nella stampa PDF) -->
+  <header class="action-bar">
+    <div class="action-bar-inner">
+      <a class="brand" href="#top">
+        <span class="brand-badge">📅</span>
+        <span>TurniCloud<span class="pro">.PRO</span></span>
+      </a>
+      <div class="action-buttons">
+        <button type="button" class="btn-action btn-wa" id="btn-copy-wa">
+          <span>📋</span> Copia Messaggio WhatsApp
+        </button>
+        <button type="button" class="btn-action btn-pdf" onclick="window.print()">
+          <span>🖨️</span> Salva come PDF / Stampa
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page" id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="hero-inner">
+        <div class="eyebrow">Brochure Funzionalità • Ristoranti, Bar &amp; Hotel</div>
+        <h1>Organizza i turni del tuo team in <span class="grad">pochi secondi</span>, senza carta né chat infinite.</h1>
+        <p class="lead">
+          <strong>TurniCloud.PRO</strong> è la piattaforma web &amp; app in Cloud pensata per la ristorazione e l'hotellerie:
+          pianificazione Drag &amp; Drop, App Dipendenti, Timbratore Digitale con calcolo ore e costi,
+          gestione assenze e notifiche in tempo reale — tutto in un unico posto.
+        </p>
+        <div class="hero-pills">
+          <div class="hero-pill">
+            <strong>💻 Computer, Tablet &amp; Phone</strong>
+            <span>Nessuna installazione complessa</span>
+          </div>
+          <div class="hero-pill">
+            <strong>📱 App Dipendenti PWA</strong>
+            <span>Aggiungibile su Home (iPhone &amp; Android)</span>
+          </div>
+          <div class="hero-pill">
+            <strong>⏱️ Ore &amp; Costi Automatici</strong>
+            <span>Chiusura turni dimenticati + Export Excel</span>
+          </div>
+          <div class="hero-pill">
+            <strong>🔒 Multi-Locale &amp; Sicuro</strong>
+            <span>Dati isolati in Cloud per ogni attività</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6 Aree Funzionali -->
+    <section class="section" id="funzionalita">
+      <div class="section-head">
+        <span class="section-tag">Panoramica Completa</span>
+        <h2>Le 6 aree funzionali nel dettaglio</h2>
+        <p>Tutto quello che serve al responsabile e allo staff per lavorare con ordine ogni settimana, dalla stesura dei turni al report mensile per il consulente del lavoro.</p>
+      </div>
+
+      <div class="features-grid">
+        <!-- 1. Pianificazione Turni -->
+        <article class="feature-card">
+          <div class="feature-card-head">
+            <div class="feature-icon icon-blue">📅</div>
+            <div>
+              <h3>Pianificazione Turni</h3>
+              <p class="subtitle">Dashboard del Responsabile</p>
+            </div>
+          </div>
+          <ul class="feature-list">
+            <li><strong>Griglia settimanale Drag &amp; Drop</strong> su computer e vista dedicata per giorno su smartphone.</li>
+            <li><strong>Setup guidato (Wizard):</strong> turni, fasce orarie (<em>mattina / pranzo / cena</em>) e reparti personalizzabili in base al locale, con layout a <strong>1 o 2 colonne</strong>.</li>
+            <li><strong>Tag orari rapidi &amp; turni in dubbio:</strong> orari rapidi personalizzabili (es. <code>8-15</code>, <code>15-CH</code>) e segnalazione <code>?</code> per conferme pendenti.</li>
+            <li><strong>Gestione Personale completa:</strong> reparto, staff <em>fisso</em> o <em>a chiamata</em>, limite turni settimanali con contatore automatico, paga oraria e PIN personale App.</li>
+            <li><strong>Copia &amp; Archivio storico:</strong> tasto <em>Copia Settimana Precedente</em> e archivio settimane passate in sola lettura con <em>Clona per oggi</em>.</li>
+            <li><strong>Stampa &amp; Export completi:</strong> stampa A4 orizzontale, esportazione <strong>PDF</strong>, import/export <strong>CSV (Excel)</strong> e calendario personale <code>.ics</code>.</li>
+          </ul>
+        </article>
+
+        <!-- 2. App Dipendenti -->
+        <article class="feature-card">
+          <div class="feature-card-head">
+            <div class="feature-icon icon-green">📱</div>
+            <div>
+              <h3>App Dipendenti (PWA)</h3>
+              <p class="subtitle">iPhone &amp; Android senza App Store</p>
+            </div>
+          </div>
+          <ul class="feature-list">
+            <li><strong>Installabile sulla schermata Home</strong> in 2 tocchi, come una vera app nativa e senza occupare memoria.</li>
+            <li><strong>Accesso personale sicuro</strong> con Email o Nome + PIN/Password configurati dal responsabile.</li>
+            <li><strong>I tuoi turni sempre in tasca:</strong> mostra in chiaro solo la settimana <em>pubblicata</em> dal responsabile (le bozze restano private finché non premi <em>Pubblica</em>).</li>
+            <li><strong>Timbratore a scorrimento integrato</strong> con orologio in tempo reale e riepilogo delle ultime entrate/uscite.</li>
+            <li><strong>Richieste Ferie &amp; Permessi in-app:</strong> invio diretto dal telefono e storico dello stato (<em>In attesa / Approvata / Rifiutata</em>).</li>
+            <li><strong>Profilo &amp; Multi-Locale:</strong> riepilogo reparto e selettore azienda se il collaboratore lavora in più locali del gruppo.</li>
+          </ul>
+        </article>
+
+        <!-- 3. Timbratore Digitale & Report -->
+        <article class="feature-card">
+          <div class="feature-card-head">
+            <div class="feature-icon icon-indigo">⏱️</div>
+            <div>
+              <h3>Timbratore Digitale &amp; Report</h3>
+              <p class="subtitle">Controllo presenze, ore e costi</p>
+            </div>
+          </div>
+          <ul class="feature-list">
+            <li><strong>Modalità Kiosk / Tablet in sede</strong> oppure link rapido da smartphone con gesto <em>Scorri per Entrare / Uscire</em>.</li>
+            <li><strong>Monitor Live "Attualmente a lavoro":</strong> vedi in tempo reale chi è in turno e da che ora (aggiornamento automatico ogni 10 secondi).</li>
+            <li><strong>Storico presenze dettagliato:</strong> tabella con dipendente, data, ora di entrata, uscita e totale ore calcolato al minuto.</li>
+            <li><strong>Chiusura automatica turni dimenticati:</strong> dopo <strong>14 ore</strong> aperte senza uscita, il sistema chiude automaticamente il turno a <strong>8 ore standard</strong> con badge <span class="badge-inline">⚠️ Auto</span> e avvisa sia responsabile sia dipendente.</li>
+            <li><strong>Report mensile CSV / Excel:</strong> somma ore per dipendente, conteggio uscite auto-chiuse e <strong>stima automatica del costo del personale</strong> in base alla paga oraria.</li>
+          </ul>
+        </article>
+
+        <!-- 4. Assenze & Ferie -->
+        <article class="feature-card">
+          <div class="feature-card-head">
+            <div class="feature-icon icon-pink">🏖️</div>
+            <div>
+              <h3>Assenze &amp; Ferie in Tempo Reale</h3>
+              <p class="subtitle">Addio messaggi persi su WhatsApp</p>
+            </div>
+          </div>
+          <ul class="feature-list">
+            <li><strong>Doppio canale di invio:</strong> tramite link pubblico dedicato al locale (senza login) oppure direttamente dall'App Dipendenti.</li>
+            <li><strong>Richiesta flessibile:</strong> intervallo di date, giornata intera o singolo turno (es. solo pranzo o solo cena) e campo note/motivo.</li>
+            <li><strong>Campanella con badge live:</strong> le nuove richieste arrivano istantaneamente al responsabile con aggiornamento automatico.</li>
+            <li><strong>Approvazione o rifiuto in 1 click</strong> direttamente dalla finestra notifiche con avviso immediato al dipendente.</li>
+            <li><strong>Avviso intelligente in griglia:</strong> il programma segnala automaticamente se provi ad assegnare in turno una persona assente o con richiesta approvata.</li>
+          </ul>
+        </article>
+
+        <!-- 5. Notifiche Realtime & Web Push -->
+        <article class="feature-card">
+          <div class="feature-card-head">
+            <div class="feature-icon icon-amber">🔔</div>
+            <div>
+              <h3>Notifiche Realtime &amp; Web Push</h3>
+              <p class="subtitle">Team sempre allineato in automatico</p>
+            </div>
+          </div>
+          <ul class="feature-list">
+            <li><strong>Centro Notifiche In-App</strong> sincronizzato istantaneamente tramite Supabase Realtime sia per il manager sia per i dipendenti.</li>
+            <li><strong>Notifiche Push sul dispositivo</strong> (Web Push) anche quando l'app è chiusa in background.</li>
+            <li><strong>Pubblicazione turni:</strong> appena metti <em>ONLINE</em> la settimana, tutto lo staff riceve la notifica <em>"Nuovi Turni Pubblicati!"</em>.</li>
+            <li><strong>Avvisi automatici per ogni evento:</strong> nuove richieste di assenza al manager, esito approvazione/rifiuto al dipendente e chiusure automatiche del timbratore.</li>
+          </ul>
+        </article>
+
+        <!-- 6. Statistiche, Multi-Locale & Sicurezza -->
+        <article class="feature-card">
+          <div class="feature-card-head">
+            <div class="feature-icon icon-slate">📊</div>
+            <div>
+              <h3>Statistiche, Multi-Locale &amp; Cloud</h3>
+              <p class="subtitle">Controllo totale e sicurezza dei dati</p>
+            </div>
+          </div>
+          <ul class="feature-list">
+            <li><strong>Statistiche settimanali:</strong> turni totali assegnati, persone impiegate, carico per dipendente (evidenziato se supera il massimo) e distribuzione per reparto.</li>
+            <li><strong>Statistiche globali multi-attività:</strong> per chi gestisce più ristoranti o hotel dallo stesso pannello con un unico login.</li>
+            <li><strong>Isolamento totale Multi-Tenant:</strong> ogni azienda vede e modifica esclusivamente i propri dati, staff, griglie e timbrature.</li>
+            <li><strong>Recupero password &amp; email automatiche:</strong> invio link di reset password via email SMTP e notifiche di scadenza/rinnovo abbonamento.</li>
+            <li><strong>Moduli attivabili per cliente:</strong> gestione centrale SuperAdmin per abilitare funzioni Pro (Timbratore, Assenze, Push, Statistiche, Export) in base al piano.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- Galleria Screenshot -->
+    <section class="section page-break" id="screenshot">
+      <div class="section-head">
+        <span class="section-tag">Anteprima Reale</span>
+        <h2>Screenshot presi direttamente dal sito</h2>
+        <p>Schermate reali della versione live su computer e smartphone — pronte da mostrare a ristoratori, albergatori e responsabili di sala.</p>
+      </div>
+
+      <div class="desktop-showcase">
+        <figure class="browser-frame" style="margin: 0;">
+          <div class="browser-bar">
+            <div class="dots"><span class="r"></span><span class="y"></span><span class="g"></span></div>
+            <div class="browser-url">max-gorenca06.github.io/turni_app_SaaS/</div>
+          </div>
+          <img src="assets/presentazione/landing.png" alt="Landing page ufficiale TurniCloud.PRO vista desktop" loading="lazy">
+          <figcaption class="frame-caption">
+            <strong>Landing Page &amp; Accesso Gestionale:</strong> presentazione chiara del servizio, piani e area riservata per il responsabile.
+          </figcaption>
+        </figure>
+
+        <figure class="browser-frame" style="margin: 0;">
+          <div class="browser-bar">
+            <div class="dots"><span class="r"></span><span class="y"></span><span class="g"></span></div>
+            <div class="browser-url">max-gorenca06.github.io/turni_app_SaaS/index.html</div>
+          </div>
+          <img src="assets/presentazione/griglia_turni_piena.png" alt="Griglia settimanale dei turni TurniCloud.PRO popolata con 224 turni reali" loading="lazy">
+          <figcaption class="frame-caption">
+            <strong>Griglia Turni Settimanale (esempio reale):</strong> suddivisione per reparti e fasce, contatori automatici per cella, pulsanti rapidi per pubblicazione App, copia settimana precedente, presenze/report, stampa e export PDF/Excel.
+          </figcaption>
+        </figure>
+      </div>
+
+      <div class="phones-grid">
+        <figure class="phone-card" style="margin: 0;">
+          <div class="phone-frame">
+            <div class="phone-notch"></div>
+            <img src="assets/presentazione/app_dipendente.png" alt="Schermata mobile App Dipendenti Area Personale" loading="lazy">
+          </div>
+          <h4>📱 App Dipendenti (PWA)</h4>
+          <p>Accesso personale da telefono per vedere turni pubblicati, timbrare, inviare ferie e ricevere notifiche.</p>
+        </figure>
+
+        <figure class="phone-card" style="margin: 0;">
+          <div class="phone-frame">
+            <div class="phone-notch"></div>
+            <img src="assets/presentazione/timbratore.png" alt="Schermata mobile Timbratore Digitale con orologio" loading="lazy">
+          </div>
+          <h4>⏱️ Timbratore Digitale</h4>
+          <p>Tema scuro perfetto per tablet in sede o smartphone: scegli il nome e scorri per Entrata/Uscita.</p>
+        </figure>
+
+        <figure class="phone-card" style="margin: 0;">
+          <div class="phone-frame">
+            <div class="phone-notch"></div>
+            <img src="assets/presentazione/richiesta_assenze.png" alt="Schermata mobile Portale Richiesta Assenze" loading="lazy">
+          </div>
+          <h4>🏖️ Portale Richiesta Assenze</h4>
+          <p>Link dedicato al locale per inviare richieste di ferie, permessi o singolo turno direttamente sulla griglia.</p>
+        </figure>
+      </div>
+    </section>
+
+    <!-- Come funziona in 3 passi -->
+    <section class="section" id="come-funziona">
+      <div class="section-head">
+        <span class="section-tag">Semplicissimo da iniziare</span>
+        <h2>Come funziona in 3 passi</h2>
+        <p>Nessun corso di formazione necessario: in meno di 10 minuti il tuo locale è operativo.</p>
+      </div>
+
+      <div class="steps-grid">
+        <article class="step-card">
+          <div class="step-num">1</div>
+          <h3>Configuri turni e reparti</h3>
+          <p>Inserisci il nome dell'attività, i reparti (es. Sala, Cucina, Camere), le fasce orarie e i nomi dello staff con eventuale paga oraria e PIN.</p>
+        </article>
+        <article class="step-card">
+          <div class="step-num">2</div>
+          <h3>Trascini lo staff e pubblichi</h3>
+          <p>Componi la settimana in Drag &amp; Drop, controlla le assenze in tempo reale e clicca <em>Pubblica sull'App</em> (oppure stampa o scarica in PDF/Excel).</p>
+        </article>
+        <article class="step-card">
+          <div class="step-num">3</div>
+          <h3>Il team vede i turni e timbra</h3>
+          <p>Ogni dipendente riceve la notifica sul telefono, consulta i propri turni, timbra ingresso/uscita e invia ferie. Tu hai ore e costi già pronti a fine mese.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <div>
+        <h3>TurniCloud<span style="color:#60a5fa;">.PRO</span></h3>
+        <p>Pianificazione turni, App Dipendenti, Timbratore Digitale e Gestione Assenze per ristorazione e hotellerie.</p>
+      </div>
+      <a class="demo-link" href="https://max-gorenca06.github.io/turni_app_SaaS/" target="_blank" rel="noopener">
+        🌐 Apri il sito online
+      </a>
+    </footer>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const WHATSAPP_MESSAGE = [
+      "Ciao! Ti mando una panoramica veloce di *TurniCloud.PRO*, il gestionale web & app che ho creato per organizzare turni, presenze e assenze di ristoranti, bar e hotel 👇",
+      "",
+      "✅ *Griglia turni Drag & Drop* (PC e smartphone) con reparti, fasce, orari rapidi e turni in dubbio",
+      "✅ *Copia settimana precedente*, archivio storico, *stampa A4, PDF e Import/Export Excel (CSV)*",
+      "✅ *App Dipendenti (PWA)* per iPhone e Android: ognuno vede solo i propri turni pubblicati con accesso PIN",
+      "✅ *Timbratore digitale* con monitor live 'chi è a lavoro', *chiusura automatica* dei turni dimenticati (>14h → 8h) e *report mensile ore & costi*",
+      "✅ *Gestione assenze/ferie* in tempo reale con approvazione in 1 click e avviso se provi ad assegnare un assente",
+      "✅ *Notifiche in-app & Push* automatiche alla pubblicazione dei turni e per ogni richiesta",
+      "✅ *Statistiche* settimanali e multi-locale + calendario personale *.ics*",
+      "",
+      "🌐 Puoi dare un'occhiata qui: https://max-gorenca06.github.io/turni_app_SaaS/",
+      "Se ti va te lo faccio provare volentieri!"
+    ].join("\n");
+
+    const btnWa = document.getElementById("btn-copy-wa");
+    const toast = document.getElementById("toast");
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toast.classList.remove("show"), 2600);
+    }
+
+    async function copyText(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
+
+    btnWa.addEventListener("click", async () => {
+      try {
+        await copyText(WHATSAPP_MESSAGE);
+        btnWa.classList.add("copied");
+        btnWa.innerHTML = "<span>✅</span> Messaggio Copiato!";
+        showToast("Messaggio WhatsApp copiato negli appunti!");
+        setTimeout(() => {
+          btnWa.classList.remove("copied");
+          btnWa.innerHTML = "<span>📋</span> Copia Messaggio WhatsApp";
+        }, 2500);
+      } catch (e) {
+        showToast("Impossibile copiare automaticamente.");
+      }
+    });
+  </script>
+</body>
+</html>
