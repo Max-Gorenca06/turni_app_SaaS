@@ -2534,29 +2534,97 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
 
+        const deleteAzModal = document.getElementById('delete-azienda-modal');
+        const deleteAzPwdInput = document.getElementById('delete-az-password');
+        const deleteAzErrEl = document.getElementById('delete-az-error');
+        const deleteAzConfirmBtn = document.getElementById('btn-confirm-delete-az');
+
+        const closeDeleteAzModal = () => {
+            if (deleteAzModal) deleteAzModal.style.display = 'none';
+            if (deleteAzPwdInput) deleteAzPwdInput.value = '';
+            if (deleteAzErrEl) deleteAzErrEl.textContent = '';
+        };
+
+        document.getElementById('close-delete-az-modal')?.addEventListener('click', closeDeleteAzModal);
+        document.getElementById('btn-cancel-delete-az')?.addEventListener('click', closeDeleteAzModal);
+
         document.getElementById('wiz-btn-delete-azienda')?.addEventListener('click', async () => {
             if (!currentAziendaId) return;
             const nome = (document.getElementById('wiz-nome-azienda')?.value || 'questa attività').trim();
-            if (!confirm(`SEI SICURO di voler eliminare definitivamente "${nome}"?\n\nTutti i turni, dipendenti, assenze, conferme e timbrature verranno cancellati. Questa azione è irreversibile.`)) {
+            const nameEl = document.getElementById('delete-az-modal-name');
+            const labelEl = document.getElementById('delete-az-password-label');
+            if (nameEl) nameEl.textContent = nome;
+            if (deleteAzPwdInput) deleteAzPwdInput.value = '';
+            if (deleteAzErrEl) deleteAzErrEl.textContent = '';
+            if (labelEl) {
+                labelEl.textContent = 'Inserisci la password del tuo account per confermare:';
+                try {
+                    const { data: isSa } = await window.supabaseClient.rpc('is_superadmin');
+                    if (isSa === true) {
+                        labelEl.textContent = 'Inserisci la password SuperAdmin per confermare:';
+                    }
+                } catch (_) {}
+            }
+            if (deleteAzModal) deleteAzModal.style.display = 'flex';
+            setTimeout(() => deleteAzPwdInput?.focus(), 50);
+        });
+
+        const eseguiEliminazioneAzienda = async () => {
+            if (!currentAziendaId) return;
+            const password = deleteAzPwdInput ? deleteAzPwdInput.value : '';
+            if (deleteAzErrEl) deleteAzErrEl.textContent = '';
+            if (!password) {
+                if (deleteAzErrEl) deleteAzErrEl.textContent = 'Inserisci la password per confermare.';
+                deleteAzPwdInput?.focus();
                 return;
             }
-            const typed = prompt(`Per confermare l'eliminazione definitiva di "${nome}", scrivi ELIMINA:`);
-            if (!typed || typed.trim().toUpperCase() !== 'ELIMINA') {
-                showToast('Eliminazione annullata.');
-                return;
+            const origText = deleteAzConfirmBtn ? deleteAzConfirmBtn.textContent : '🗑️ Elimina Definitivamente';
+            if (deleteAzConfirmBtn) {
+                deleteAzConfirmBtn.disabled = true;
+                deleteAzConfirmBtn.textContent = 'Verifica e eliminazione...';
             }
             try {
+                const { data: { session } } = await window.supabaseClient.auth.getSession();
+                if (!session || !session.user || !session.user.email) {
+                    throw new Error('Sessione scaduta. Rieffettua il login.');
+                }
+                const { error: authErr } = await window.supabaseClient.auth.signInWithPassword({
+                    email: session.user.email,
+                    password
+                });
+                if (authErr) {
+                    if (deleteAzErrEl) deleteAzErrEl.textContent = 'Password errata.';
+                    deleteAzPwdInput?.focus();
+                    return;
+                }
                 let { error } = await window.supabaseClient.rpc('delete_azienda_cascade', { p_azienda_id: currentAziendaId });
                 if (error && (error.code === 'PGRST202' || (error.message && error.message.includes('delete_azienda_cascade')))) {
                     const retry = await window.supabaseClient.from('aziende').delete().eq('id', currentAziendaId);
                     error = retry.error;
                 }
-                if (error) throw error;
+                if (error) {
+                    if (deleteAzErrEl) deleteAzErrEl.textContent = 'Errore eliminazione: ' + error.message;
+                    return;
+                }
+                closeDeleteAzModal();
                 showToast('Attività eliminata definitivamente 🗑️');
                 currentAziendaId = null;
                 await controllaStatoLogin();
             } catch (e) {
-                alert('Errore eliminazione: ' + (e.message || e));
+                if (deleteAzErrEl) deleteAzErrEl.textContent = 'Errore: ' + (e.message || e);
+            } finally {
+                if (deleteAzConfirmBtn) {
+                    deleteAzConfirmBtn.disabled = false;
+                    deleteAzConfirmBtn.textContent = origText;
+                }
+            }
+        };
+
+        deleteAzConfirmBtn?.addEventListener('click', eseguiEliminazioneAzienda);
+        deleteAzPwdInput?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                eseguiEliminazioneAzienda();
             }
         });
     })();
@@ -2831,7 +2899,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    initSiteLastModified('./script.js?v=16');
+    initSiteLastModified('./script.js?v=17');
     init();
 });
 

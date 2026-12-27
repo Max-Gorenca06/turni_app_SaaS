@@ -689,7 +689,26 @@
   <script type="module" src="js/modules/export.js?v=10"></script>
   <script type="module" src="js/modules/timbrature.js?v=11"></script>
   <script type="module" src="js/modules/stats.js?v=10"></script>
-  <script src="script.js?v=16"></script>
+  <script src="script.js?v=17"></script>
+
+  <!-- MODALE CONFERMA ELIMINAZIONE ATTIVITA -->
+  <div id="delete-azienda-modal" class="modal">
+    <div class="modal-content" style="max-width: 440px;">
+      <span class="close-button" id="close-delete-az-modal">&times;</span>
+      <h2 style="margin-top: 0; color: #b91c1c; font-size: 20px;">🗑️ Elimina Attività</h2>
+      <p style="font-size: 13.5px; color: #475569; line-height: 1.5; margin-bottom: 14px;">
+        Stai per eliminare definitivamente <strong id="delete-az-modal-name"></strong>.<br>
+        Tutti i turni, dipendenti, assenze, conferme e timbrature verranno cancellati. Questa operazione è irreversibile.
+      </p>
+      <label id="delete-az-password-label" for="delete-az-password" class="wiz-label">Password SuperAdmin / Account</label>
+      <input type="password" id="delete-az-password" placeholder="Inserisci la password per confermare" autocomplete="current-password" class="wiz-input">
+      <div id="delete-az-error" style="margin-top: 8px; font-size: 13px; font-weight: 600; color: #dc2626; min-height: 18px;"></div>
+      <div style="display: flex; gap: 10px; margin-top: 16px;">
+        <button type="button" id="btn-confirm-delete-az" class="wiz-btn-danger" style="flex: 1;">🗑️ Elimina Definitivamente</button>
+        <button type="button" id="btn-cancel-delete-az" class="wiz-btn-secondary">Annulla</button>
+      </div>
+    </div>
+  </div>
 
   <!-- MODALE STATISTICHE -->
   <div id="stats-modal" class="modal">

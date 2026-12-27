@@ -267,7 +267,28 @@
         </div>
     </div>
 
+    <!-- MODALE CONFERMA ELIMINAZIONE AZIENDA CON PASSWORD SUPERADMIN -->
+    <div id="delete-confirm-modal" class="email-modal-backdrop">
+        <div class="email-modal-box" style="max-width:440px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <h2 style="margin:0; font-size:18px; color:#b91c1c;">🗑️ Elimina Azienda</h2>
+                <button onclick="closeDeleteModal()" style="background:none; border:none; font-size:22px; cursor:pointer; color:#64748b;">&times;</button>
+            </div>
+            <p style="margin:0 0 12px 0; font-size:13px; color:#475569; line-height:1.5;">
+                Stai per eliminare definitivamente <strong id="delete-company-name"></strong>.<br>
+                Verranno rimossi tutti i turni, dipendenti, assenze, conferme e timbrature. Questa operazione è irreversibile.
+            </p>
+            <label for="delete-sa-password">Password SuperAdmin</label>
+            <input type="password" id="delete-sa-password" placeholder="Inserisci la password SuperAdmin" autocomplete="current-password">
+            <div id="delete-sa-error" style="margin-top:8px; font-size:13px; font-weight:600; color:#dc2626; min-height:18px;"></div>
+            <div style="display:flex; gap:10px; margin-top:16px;">
+                <button id="btn-confirm-delete-sa" onclick="confirmDeleteAzienda()" style="flex:1; padding:12px; background:#dc2626; color:white; border:none; border-radius:8px; font-weight:700; cursor:pointer;">🗑️ Elimina Definitivamente</button>
+                <button onclick="closeDeleteModal()" style="padding:12px 18px; background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer;">Annulla</button>
+            </div>
+        </div>
+    </div>
+
     <script type="module" src="js/config.js?v=7"></script>
-    <script src="superadmin.js?v=8"></script>
+    <script src="superadmin.js?v=9"></script>
 </body>
 </html>

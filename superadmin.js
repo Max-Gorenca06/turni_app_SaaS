@@ -5,8 +5,15 @@ const SUPABASE_ANON_KEY = (window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.ANON
 const supabaseClient = (window.getSupabaseClient && window.getSupabaseClient()) || supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let currentEmailContext = { nomeAzienda: 'la tua attività', scadenza: '' };
+let pendingDeleteAzienda = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
+    document.getElementById('delete-sa-password')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            confirmDeleteAzienda();
+        }
+    });
     const { data: { session } } = await supabaseClient.auth.getSession();
     if(session) {
         showDashboard();
@@ -165,27 +172,88 @@ async function loadAziende() {
     });
 }
 
-window.deleteAzienda = async function(aziendaId, nomeAzienda) {
-    if (!confirm(`Vuoi davvero eliminare definitivamente "${nomeAzienda}"?\n\nVerranno cancellati tutti i turni, dipendenti, assenze, conferme e timbrature. Questa operazione è irreversibile.`)) {
-        return;
-    }
-    const typed = prompt(`Per confermare l'eliminazione definitiva di "${nomeAzienda}", scrivi ELIMINA:`);
-    if (!typed || typed.trim().toUpperCase() !== 'ELIMINA') {
-        showToast('Eliminazione annullata.');
+window.deleteAzienda = function(aziendaId, nomeAzienda) {
+    pendingDeleteAzienda = { id: aziendaId, nome: nomeAzienda };
+    const nameEl = document.getElementById('delete-company-name');
+    const pwdEl = document.getElementById('delete-sa-password');
+    const errEl = document.getElementById('delete-sa-error');
+    const modal = document.getElementById('delete-confirm-modal');
+    if (nameEl) nameEl.textContent = nomeAzienda;
+    if (pwdEl) pwdEl.value = '';
+    if (errEl) errEl.textContent = '';
+    if (modal) modal.style.display = 'flex';
+    setTimeout(() => pwdEl?.focus(), 50);
+};
+
+window.closeDeleteModal = function() {
+    const modal = document.getElementById('delete-confirm-modal');
+    if (modal) modal.style.display = 'none';
+    pendingDeleteAzienda = null;
+};
+
+window.confirmDeleteAzienda = async function() {
+    if (!pendingDeleteAzienda) return;
+    const pwdEl = document.getElementById('delete-sa-password');
+    const errEl = document.getElementById('delete-sa-error');
+    const btn = document.getElementById('btn-confirm-delete-sa');
+    const password = pwdEl ? pwdEl.value : '';
+
+    if (errEl) errEl.textContent = '';
+    if (!password) {
+        if (errEl) errEl.textContent = 'Inserisci la password SuperAdmin.';
+        pwdEl?.focus();
         return;
     }
 
-    let { error } = await supabaseClient.rpc('delete_azienda_cascade', { p_azienda_id: aziendaId });
-    if (error && (error.code === 'PGRST202' || (error.message && error.message.includes('delete_azienda_cascade')))) {
-        const retry = await supabaseClient.from('aziende').delete().eq('id', aziendaId);
-        error = retry.error;
+    const origText = btn ? btn.textContent : '🗑️ Elimina Definitivamente';
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Verifica e eliminazione...';
     }
 
-    if (error) {
-        alert('Errore eliminazione azienda: ' + error.message);
-    } else {
+    try {
+        const { data: { session } } = await supabaseClient.auth.getSession();
+        if (!session || !session.user || !session.user.email) {
+            throw new Error('Sessione scaduta. Rieffettua il login.');
+        }
+
+        const { error: authErr } = await supabaseClient.auth.signInWithPassword({
+            email: session.user.email,
+            password
+        });
+        if (authErr) {
+            if (errEl) errEl.textContent = 'Password SuperAdmin errata.';
+            pwdEl?.focus();
+            return;
+        }
+
+        const { data: isSa, error: saErr } = await supabaseClient.rpc('is_superadmin');
+        if (saErr || isSa !== true) {
+            if (errEl) errEl.textContent = 'Accesso negato: solo il SuperAdmin può confermare.';
+            return;
+        }
+
+        let { error } = await supabaseClient.rpc('delete_azienda_cascade', { p_azienda_id: pendingDeleteAzienda.id });
+        if (error && (error.code === 'PGRST202' || (error.message && error.message.includes('delete_azienda_cascade')))) {
+            const retry = await supabaseClient.from('aziende').delete().eq('id', pendingDeleteAzienda.id);
+            error = retry.error;
+        }
+
+        if (error) {
+            if (errEl) errEl.textContent = 'Errore eliminazione: ' + error.message;
+            return;
+        }
+
+        closeDeleteModal();
         showToast('Azienda eliminata definitivamente 🗑️');
         loadAziende();
+    } catch (err) {
+        if (errEl) errEl.textContent = 'Errore: ' + (err.message || err);
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = origText;
+        }
     }
 };
 
