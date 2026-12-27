@@ -337,6 +337,85 @@
             0% { background-position: 200% 0; }
             100% { background-position: -200% 0; }
         }
+
+        /* DIPENDENTE: VISTA GIORNO & COLLEGHI DI REPARTO */
+        .emp-day-strip {
+            display: flex;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            gap: 6px;
+            padding-bottom: 4px;
+            margin-bottom: 14px;
+            -webkit-overflow-scrolling: touch;
+        }
+        .emp-day-pill {
+            flex: 1 0 56px;
+            max-width: 82px;
+            padding: 9px 6px;
+            border-radius: 13px;
+            border: 1.5px solid var(--border);
+            background: #fff;
+            color: var(--text);
+            text-align: center;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            font-family: inherit;
+            transition: all 0.15s;
+        }
+        .emp-day-pill.is-today:not(.active) {
+            border-color: #93c5fd;
+            background: #eff6ff;
+        }
+        .emp-day-pill.active {
+            background: var(--primary);
+            color: #fff;
+            border-color: var(--primary);
+            box-shadow: 0 5px 12px rgba(59, 130, 246, 0.3);
+        }
+        .emp-day-pill-name {
+            font-size: 10.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            opacity: 0.85;
+        }
+        .emp-day-pill-num {
+            font-size: 15px;
+            font-weight: 800;
+        }
+        .emp-staff-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 6px 11px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 600;
+            background: #f1f5f9;
+            color: #1e293b;
+            border: 1px solid #e2e8f0;
+        }
+        .emp-staff-chip.is-me {
+            background: var(--primary);
+            color: #ffffff;
+            border-color: var(--primary-dark);
+            font-weight: 800;
+            box-shadow: 0 3px 8px rgba(59, 130, 246, 0.28);
+        }
+        .emp-staff-chip.dubbio {
+            background: #fef3c7;
+            color: #92400e;
+            border: 1.5px dashed #f59e0b;
+            font-weight: 700;
+        }
+        .emp-staff-chip.is-me.dubbio {
+            background: #f59e0b;
+            color: #ffffff;
+            border: 1.5px dashed #92400e;
+            box-shadow: 0 3px 8px rgba(245, 158, 11, 0.32);
+        }
     </style>
 </head>
 <body>
@@ -395,7 +474,7 @@
         <div class="content">
             <!-- TURNI VIEW -->
             <div id="view-turni" class="view active">
-                <div class="section-title">I Tuoi Turni (Questa Settimana)</div>
+                <div class="section-title">📅 I Tuoi Turni</div>
                 <div id="turni-list">
                     <div class="empty-state">
                         <div class="skeleton" style="height: 100px; width: 100%; margin-bottom: 15px; border-radius: 20px;"></div>
@@ -584,6 +663,6 @@
     <script type="module" src="js/config.js?v=10"></script>
     <script type="module" src="js/modules/notifications.js?v=10"></script>
     <script type="module" src="js/modules/boss_overview.js?v=10"></script>
-    <script src="app_dipendente.js?v=6"></script>
+    <script src="app_dipendente.js?v=7"></script>
 </body>
 </html>

@@ -13,6 +13,11 @@ let bossAziende = [];
 let bossUser = null;
 let sessionLoginPin = null;
 let isFirstLoginPinPrompt = false;
+let activeEmpWeek = null;
+let activeEmpDayIso = null;
+
+const NOMI_GIORNI_BASE = ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'];
+const DAYS_ORDER = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
 
 function escHtml(str) {
     return String(str ?? '')
@@ -379,8 +384,178 @@ async function loadData(opts = {}) {
     }
 }
 
-async function loadShifts() {
+function getLocalTodayIso() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+function buildEmpWeekDays(startDateStr) {
+    const todayIso = getLocalTodayIso();
+    const parts = String(startDateStr || '').split('T')[0].split('-').map(Number);
+    if (parts.length !== 3 || parts.some(n => !Number.isFinite(n))) {
+        return DAYS_ORDER.map(dayName => ({
+            iso: dayName.toLowerCase(),
+            dayName,
+            dayKey: dayName.toLowerCase(),
+            shortName: dayName.slice(0, 3),
+            dayNum: '',
+            fullLabel: dayName,
+            isToday: false
+        }));
+    }
+
+    const base = new Date(parts[0], parts[1] - 1, parts[2]);
+    if (isNaN(base.getTime())) {
+        return DAYS_ORDER.map(dayName => ({
+            iso: dayName.toLowerCase(),
+            dayName,
+            dayKey: dayName.toLowerCase(),
+            shortName: dayName.slice(0, 3),
+            dayNum: '',
+            fullLabel: dayName,
+            isToday: false
+        }));
+    }
+
+    const days = [];
+    for (let i = 0; i < 7; i++) {
+        const d = new Date(base);
+        d.setDate(base.getDate() + i);
+        const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const dayName = NOMI_GIORNI_BASE[d.getDay()];
+        days.push({
+            iso,
+            dayName,
+            dayKey: dayName.toLowerCase(),
+            shortName: dayName.slice(0, 3),
+            dayNum: String(d.getDate()),
+            fullLabel: capitalize(d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })),
+            isToday: iso === todayIso
+        });
+    }
+    return days;
+}
+
+function getShiftSortWeight(labelLower) {
+    if (labelLower.includes('mattin') || labelLower.includes('camere')) return 1;
+    if (labelLower.includes('pranzo')) return 2;
+    if (labelLower.includes('cena') || labelLower.includes('sera')) return 3;
+    return 4;
+}
+
+function buildEmpDayShiftsHtml(datiGriglia, dayObj, profile) {
+    const prefix = `${dayObj.dayKey}-`;
+    const myNameLower = (profile.name || '').trim().toLowerCase();
+    const myReparto = (profile.reparto || 'Staff').trim();
+    const myRepartoLower = myReparto.toLowerCase();
+
+    const shifts = [];
+    let anyDubbioOnDay = false;
+
+    for (const [key, staffArray] of Object.entries(datiGriglia || {})) {
+        if (key.startsWith('_metadata') || !Array.isArray(staffArray)) continue;
+        const keyLower = key.toLowerCase();
+        if (!keyLower.startsWith(prefix)) continue;
+
+        const shiftKey = key.slice(prefix.length);
+        const shiftLabel = capitalize(shiftKey.replace(/_/g, ' ').replace(/-/g, ' ').trim());
+        const shiftLabelLower = shiftLabel.toLowerCase();
+
+        const people = staffArray
+            .filter(p => p && p.name && String(p.name).trim())
+            .map(p => ({
+                name: String(p.name).trim(),
+                inDubbio: Boolean(p.inDubbio),
+                timeTag: p.timeTag ? String(p.timeTag).trim() : ''
+            }));
+        if (!people.length) continue;
+
+        const myEntry = people.find(p => p.name.toLowerCase() === myNameLower) || null;
+        const iWorkThisShift = Boolean(myEntry);
+        const matchesMyReparto = Boolean(
+            myRepartoLower
+            && myRepartoLower !== 'staff'
+            && (shiftLabelLower.includes(myRepartoLower) || myRepartoLower.includes(shiftLabelLower))
+        );
+
+        if (!iWorkThisShift && !matchesMyReparto) continue;
+
+        if (people.some(p => p.inDubbio)) anyDubbioOnDay = true;
+        shifts.push({ shiftLabel, shiftLabelLower, people, myEntry, iWorkThisShift });
+    }
+
+    shifts.sort((a, b) => {
+        const wa = getShiftSortWeight(a.shiftLabelLower);
+        const wb = getShiftSortWeight(b.shiftLabelLower);
+        if (wa !== wb) return wa - wb;
+        return a.shiftLabel.localeCompare(b.shiftLabel, 'it');
+    });
+
+    const myShiftsToday = shifts.filter(s => s.iWorkThisShift);
+    const allMyDubbio = myShiftsToday.length > 0 && myShiftsToday.every(s => s.myEntry && s.myEntry.inDubbio);
+    const summaryText = myShiftsToday.length > 0
+        ? myShiftsToday.map(s => `${s.shiftLabel}${s.myEntry && s.myEntry.inDubbio ? ' (?)' : ''}`).join(', ')
+        : '';
+
+    const cardsHtml = shifts.map(s => {
+        const isMyDubbio = Boolean(s.myEntry && s.myEntry.inDubbio);
+        const sortedPeople = s.people.slice().sort((a, b) => {
+            const aMe = a.name.toLowerCase() === myNameLower;
+            const bMe = b.name.toLowerCase() === myNameLower;
+            if (aMe !== bMe) return aMe ? -1 : 1;
+            if (a.inDubbio !== b.inDubbio) return a.inDubbio ? 1 : -1;
+            return a.name.localeCompare(b.name, 'it');
+        });
+
+        const chipsHtml = sortedPeople.map(p => {
+            const isMe = p.name.toLowerCase() === myNameLower;
+            const classes = ['emp-staff-chip', isMe ? 'is-me' : '', p.inDubbio ? 'dubbio' : ''].filter(Boolean).join(' ');
+            const icon = p.inDubbio ? '❓ ' : (isMe ? '👤 ' : '');
+            const label = isMe ? `${escHtml(p.name)} (Tu)` : escHtml(p.name);
+            const tag = p.timeTag ? `<span style="font-size:11px; opacity:0.85; font-weight:600;">· ${escHtml(p.timeTag)}</span>` : '';
+            return `<span class="${classes}">${icon}${label}${tag}</span>`;
+        }).join('');
+
+        const borderColor = s.iWorkThisShift ? (isMyDubbio ? '#f59e0b' : '#2563eb') : '#cbd5e1';
+        const bgColor = s.iWorkThisShift ? '#ffffff' : '#f8fafc';
+        const badgeHtml = s.iWorkThisShift
+            ? (isMyDubbio
+                ? '<span style="background:#fef3c7; color:#92400e; border:1px dashed #f59e0b; padding:3px 9px; border-radius:999px; font-size:10.5px; font-weight:800;">❓ IN DUBBIO</span>'
+                : '<span style="background:#dbeafe; color:#1d4ed8; padding:3px 9px; border-radius:999px; font-size:10.5px; font-weight:800;">✅ IL TUO TURNO</span>')
+            : `<span style="background:#e2e8f0; color:#475569; padding:3px 9px; border-radius:999px; font-size:10.5px; font-weight:700;">Altro turno · ${escHtml(myReparto)}</span>`;
+
+        return `
+            <div style="background:${bgColor}; border:1px solid ${s.iWorkThisShift ? '#bfdbfe' : '#e2e8f0'}; border-left:4px solid ${borderColor}; border-radius:16px; padding:14px 16px; margin-bottom:11px; box-shadow:${s.iWorkThisShift ? '0 4px 12px rgba(37,99,235,0.08)' : 'none'};">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
+                    <div style="font-size:15px; font-weight:800; color:${s.iWorkThisShift ? '#0f172a' : '#475569'};">${escHtml(s.shiftLabel)}</div>
+                    ${badgeHtml}
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:7px;">${chipsHtml}</div>
+            </div>
+        `;
+    }).join('');
+
+    return `
+        <div style="background:white; border:1px solid #e2e8f0; border-radius:16px; padding:13px 15px; margin-bottom:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                <div style="display:flex; align-items:center; gap:7px;">
+                    <strong style="font-size:15.5px; color:#0f172a;">${escHtml(dayObj.fullLabel)}</strong>
+                    ${dayObj.isToday ? '<span style="background:#dcfce7; color:#15803d; font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px;">OGGI</span>' : ''}
+                </div>
+                <span style="background:#eff6ff; color:#1d4ed8; padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:700;">${escHtml(myReparto)}</span>
+            </div>
+            ${summaryText ? `<div style="margin-top:6px; font-size:13px; font-weight:700; color:${allMyDubbio ? '#b45309' : '#15803d'};">${allMyDubbio ? '❓ In dubbio:' : '✅ Lavori:'} ${escHtml(summaryText)}</div>` : ''}
+        </div>
+        ${cardsHtml}
+        ${anyDubbioOnDay ? '<div style="font-size:11.5px; color:#92400e; font-weight:600; margin:2px 2px 6px;">❓ = Turno in dubbio</div>' : ''}
+    `;
+}
+
+async function loadShifts(overrideWeek = null) {
     const list = document.getElementById('turni-list');
+    if (!list || !currentProfile) return;
+    if (overrideWeek) activeEmpWeek = overrideWeek;
+
     try {
         const [{ data: griglie }, { data: confermeData }] = await Promise.all([
             supabaseClient
@@ -389,7 +564,7 @@ async function loadShifts() {
                 .eq('azienda_id', currentProfile.azienda_id)
                 .eq('pubblicato', true)
                 .order('data_lunedi', { ascending: false })
-                .limit(4),
+                .limit(6),
             supabaseClient
                 .from('conferme_turni')
                 .select('data_lunedi, confermato_il')
@@ -407,107 +582,114 @@ async function loadShifts() {
             return;
         }
 
-        const daysOrder = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
-        let html = '';
+        const selectedGrid = griglie.find(g => g.data_lunedi === activeEmpWeek) || griglie[0];
+        activeEmpWeek = selectedGrid.data_lunedi;
+        const isLatestPublished = selectedGrid.data_lunedi === griglie[0].data_lunedi;
+        const dati = selectedGrid.dati_griglia || {};
+        const confirmedAt = confermeMap[selectedGrid.data_lunedi];
 
-        griglie.forEach((g, idx) => {
-            const dati = g.dati_griglia || {};
-            let myShifts = [];
-            const myNameLower = (currentProfile.name || '').trim().toLowerCase();
-            
-            for (const [key, staffArray] of Object.entries(dati)) {
-                if (key.startsWith('_metadata') || !Array.isArray(staffArray)) continue;
-                const isAssigned = staffArray.some(s => s && s.name && s.name.trim().toLowerCase() === myNameLower);
-                if (isAssigned) {
-                    const parts = key.split('-');
-                    const day = parts[0];
-                    const shift = parts.slice(1).join('-');
-                    myShifts.push({ day, shift });
-                }
-            }
-
-            myShifts.sort((a, b) => daysOrder.indexOf(capitalize(a.day)) - daysOrder.indexOf(capitalize(b.day)));
-
-            const isLatestPublished = idx === 0;
-            const confirmedAt = confermeMap[g.data_lunedi];
-            const rawTitle = (dati._metadata_title && String(dati._metadata_title).trim())
+        const weekOptionsHtml = griglie.map((g, i) => {
+            const gDati = g.dati_griglia || {};
+            const title = (gDati._metadata_title && String(gDati._metadata_title).trim())
                 || ('Settimana del ' + new Date(g.data_lunedi).toLocaleDateString('it-IT'));
-            const badgeHtml = isLatestPublished
-                ? '<span style="background:#dcfce7; color:#15803d; padding:2px 8px; border-radius:999px; font-size:10px; font-weight:700; margin-left:6px; vertical-align:middle;">ONLINE</span>'
-                : '<span style="color:#94a3b8; font-size:11px; font-weight:600; margin-left:6px;">(Passata)</span>';
-            
-            html += `<div style="font-size: 13px; color: #64748b; margin-top: 20px; margin-bottom: 10px; font-weight: 600; text-transform: uppercase;">${escHtml(rawTitle)} ${badgeHtml}</div>`;
+            const sel = g.data_lunedi === activeEmpWeek ? 'selected' : '';
+            return `<option value="${escHtml(g.data_lunedi)}" ${sel}>${escHtml(title)}${i === 0 ? ' 🟢' : ''}</option>`;
+        }).join('');
 
-            if (myShifts.length === 0) {
-                html += '<div style="background: var(--surface); padding: 15px; border-radius: 12px; border: 1px dashed var(--border); color: var(--text-light); text-align: center; font-size: 14px;">Nessun turno assegnato.</div>';
-            } else {
-                if (isLatestPublished) {
-                    if (confirmedAt) {
-                        const d = new Date(confirmedAt);
-                        const dateStr = d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
-                        const timeStr = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
-                        html += `
-                            <div style="background: #dcfce7; border: 1px solid #86efac; color: #166534; padding: 12px 16px; border-radius: 14px; font-size: 13.5px; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; justify-content: center; gap: 8px;">
-                                ✅ Turni confermati il ${dateStr} alle ${timeStr}
-                            </div>
-                        `;
-                    } else {
-                        html += `
-                            <button type="button" onclick="window.confermaTurniSettimana('${g.data_lunedi}', this)" style="width: 100%; background: #10b981; color: white; border: none; border-radius: 14px; padding: 14px 16px; font-size: 15px; font-weight: 700; margin-bottom: 14px; cursor: pointer; box-shadow: 0 6px 14px rgba(16, 185, 129, 0.25); display: flex; align-items: center; justify-content: center; gap: 8px;">
-                                ✅ Ho visto e confermo questi turni
-                            </button>
-                        `;
-                    }
-                } else if (confirmedAt) {
-                    const d = new Date(confirmedAt);
-                    const dateStr = d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
-                    const timeStr = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
-                    html += `
-                        <div style="background: #f1f5f9; border: 1px solid #e2e8f0; color: #64748b; padding: 8px 12px; border-radius: 10px; font-size: 12px; font-weight: 600; margin-bottom: 10px; text-align: center;">
-                            ✅ Confermato il ${dateStr} alle ${timeStr}
-                        </div>
-                    `;
-                }
+        let html = `<select id="emp-week-select" class="login-input" style="background:white; margin-bottom:12px;">${weekOptionsHtml}</select>`;
 
-                const dayColors = {
-                    'Lunedì': '#3b82f6',   // Blue
-                    'Martedì': '#ef4444',  // Red
-                    'Mercoledì': '#10b981',// Green
-                    'Giovedì': '#f59e0b',  // Orange
-                    'Venerdì': '#8b5cf6',  // Purple
-                    'Sabato': '#ec4899',   // Pink
-                    'Domenica': '#06b6d4'  // Cyan
-                };
-                
-                daysOrder.forEach(dayName => {
-                    const shiftsForDay = myShifts.filter(s => capitalize(s.day) === dayName);
-                    if (shiftsForDay.length > 0) {
-                        const joinedShifts = shiftsForDay.map(s => capitalize(s.shift)).join(', ');
-                        html += `
-                            <div class="shift-card" style="border-left-color: ${dayColors[dayName] || 'var(--primary)'}; ${!isLatestPublished ? 'opacity: 0.7;' : ''}">
-                                <div>
-                                    <div class="shift-day">${dayName}</div>
-                                    <div class="shift-time">${escHtml(joinedShifts)}</div>
-                                </div>
-                                <div class="shift-role">${escHtml(currentProfile.reparto)}</div>
-                            </div>
-                        `;
-                    } else {
-                        html += `
-                            <div class="shift-card" style="border-left-color: #cbd5e1; background: #f8fafc; box-shadow: none; ${!isLatestPublished ? 'opacity: 0.7;' : ''}">
-                                <div>
-                                    <div class="shift-day" style="color: #94a3b8;">${dayName}</div>
-                                    <div class="shift-time" style="color: #94a3b8; font-weight: normal;">Riposo</div>
-                                </div>
-                            </div>
-                        `;
-                    }
-                });
-            }
+        const weekDays = buildEmpWeekDays(selectedGrid.data_lunedi);
+        const myNameLower = (currentProfile.name || '').trim().toLowerCase();
+        const myWorkingDays = weekDays.filter(dayObj => {
+            const prefix = `${dayObj.dayKey}-`;
+            return Object.entries(dati).some(([key, staffArray]) => {
+                if (key.startsWith('_metadata') || !Array.isArray(staffArray)) return false;
+                if (!key.toLowerCase().startsWith(prefix)) return false;
+                return staffArray.some(s => s && s.name && String(s.name).trim().toLowerCase() === myNameLower);
+            });
         });
-        
+
+        if (myWorkingDays.length === 0) {
+            html += '<div class="empty-state" style="padding:36px 20px;"><div class="empty-icon">🏖️</div><div style="font-weight:600; color:#475569;">Nessun turno assegnato in questa settimana.</div></div>';
+            list.innerHTML = html;
+            document.getElementById('emp-week-select')?.addEventListener('change', (e) => {
+                loadShifts(e.target.value);
+            });
+            return;
+        }
+
+        if (isLatestPublished) {
+            if (confirmedAt) {
+                const d = new Date(confirmedAt);
+                const dateStr = d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
+                const timeStr = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+                html += `
+                    <div style="background: #dcfce7; border: 1px solid #86efac; color: #166534; padding: 12px 16px; border-radius: 14px; font-size: 13.5px; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                        ✅ Turni confermati il ${dateStr} alle ${timeStr}
+                    </div>
+                `;
+            } else {
+                html += `
+                    <button type="button" onclick="window.confermaTurniSettimana('${selectedGrid.data_lunedi}', this)" style="width: 100%; background: #10b981; color: white; border: none; border-radius: 14px; padding: 14px 16px; font-size: 15px; font-weight: 700; margin-bottom: 14px; cursor: pointer; box-shadow: 0 6px 14px rgba(16, 185, 129, 0.25); display: flex; align-items: center; justify-content: center; gap: 8px;">
+                        ✅ Ho visto e confermo questi turni
+                    </button>
+                `;
+            }
+        } else if (confirmedAt) {
+            const d = new Date(confirmedAt);
+            const dateStr = d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
+            const timeStr = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+            html += `
+                <div style="background: #f1f5f9; border: 1px solid #e2e8f0; color: #64748b; padding: 8px 12px; border-radius: 10px; font-size: 12px; font-weight: 600; margin-bottom: 12px; text-align: center;">
+                    ✅ Confermato il ${dateStr} alle ${timeStr}
+                </div>
+            `;
+        }
+
+        const todayIso = getLocalTodayIso();
+        const selectedDay = overrideWeek
+            ? (myWorkingDays.find(d => d.isToday) || myWorkingDays.find(d => d.iso >= todayIso) || myWorkingDays[0])
+            : (myWorkingDays.find(d => d.iso === activeEmpDayIso)
+                || myWorkingDays.find(d => d.isToday)
+                || myWorkingDays.find(d => d.iso >= todayIso)
+                || myWorkingDays[0]);
+        activeEmpDayIso = selectedDay.iso;
+
+        const dayPillsHtml = myWorkingDays.map(d => {
+            const cls = ['emp-day-pill', d.isToday ? 'is-today' : '', d.iso === selectedDay.iso ? 'active' : ''].filter(Boolean).join(' ');
+            return `<button type="button" class="${cls}" data-day-iso="${escHtml(d.iso)}">
+                <span class="emp-day-pill-name">${escHtml(d.shortName)}</span>
+                <span class="emp-day-pill-num">${escHtml(d.dayNum || '•')}</span>
+            </button>`;
+        }).join('');
+
+        html += `
+            <div style="font-size: 12px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 8px;">I tuoi giorni di lavoro (${myWorkingDays.length})</div>
+            <div id="emp-day-strip" class="emp-day-strip">${dayPillsHtml}</div>
+            <div id="emp-day-roster">${buildEmpDayShiftsHtml(dati, selectedDay, currentProfile)}</div>
+        `;
+
         list.innerHTML = html;
-        
+
+        document.getElementById('emp-week-select')?.addEventListener('change', (e) => {
+            loadShifts(e.target.value);
+        });
+
+        document.querySelectorAll('#emp-day-strip .emp-day-pill').forEach(pill => {
+            pill.addEventListener('click', () => {
+                const iso = pill.dataset.dayIso;
+                const picked = myWorkingDays.find(d => d.iso === iso);
+                if (!picked) return;
+                activeEmpDayIso = picked.iso;
+                document.querySelectorAll('#emp-day-strip .emp-day-pill').forEach(b => {
+                    b.classList.toggle('active', b.dataset.dayIso === picked.iso);
+                });
+                const rosterEl = document.getElementById('emp-day-roster');
+                if (rosterEl) {
+                    rosterEl.innerHTML = buildEmpDayShiftsHtml(dati, picked, currentProfile);
+                }
+            });
+        });
     } catch(e) {
         console.error(e);
         list.innerHTML = '<div style="color:red; text-align:center;">Errore caricamento turni</div>';
