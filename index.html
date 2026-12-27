@@ -22,7 +22,7 @@
   <link rel="apple-touch-icon" href="./assets/icons/icon-192.png">
   <title>Turni Boschetto</title>
   
-  <link rel="stylesheet" href="style_v2.css?v=2">
+  <link rel="stylesheet" href="style_v2.css?v=3">
   <link rel="manifest" href="manifest.json">
   
   <script src="./vendor/html2canvas.min.js"></script>
@@ -226,69 +226,189 @@
     </div>
   </div>
 
-  <!-- WIZARD SETUP -->
-  <div id="wizard-container" style="display:none; width: 100%; height: 100%; overflow: auto; background: #f1f5f9; padding: 40px; box-sizing: border-box; flex-direction: column; align-items: center;">
-    <div style="max-width: 800px; width: 100%; margin: 0 auto; background: white; padding: 40px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.05);">
-      <div style="text-align: center; margin-bottom: 40px;">
-          <h1 id="wizard-title" style="color: #0f172a; margin-bottom: 10px; font-size: 28px;">Impostazioni Attività</h1>
-          <p id="wizard-subtitle" style="color: #64748b; font-size: 15px;">Configura i dettagli principali del tuo ristorante o locale.</p>
+  <!-- WIZARD / IMPOSTAZIONI ATTIVITA (stile guida onboarding) -->
+  <div id="wizard-container" style="display:none; width: 100%; height: 100%; overflow: auto; background: #f1f5f9; box-sizing: border-box;">
+    <div class="wiz-shell">
+      <div class="wiz-topbar">
+        <div class="wiz-topbar-left">
+          <button type="button" id="wiz-btn-back" class="wiz-btn-back">← Indietro</button>
+          <div>
+            <h1 id="wizard-title" class="wiz-title">⚙️ Configura Attività</h1>
+            <p id="wizard-subtitle" class="wiz-subtitle">Modifica turni, reparti, orari e moduli attivi.</p>
+          </div>
+        </div>
+        <button type="button" id="wiz-btn-save-top" class="wiz-btn-primary">💾 Salva Modifiche</button>
       </div>
 
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; margin-bottom: 24px;">
-          <!-- 1. Nome -->
-          <div class="wizard-step" style="padding: 24px; border: 1px solid #e2e8f0; border-radius: 16px; background: #ffffff; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
-            <h3 style="margin-top: 0; color: #1e293b; display: flex; align-items: center; gap: 8px; font-size: 16px;"><span>🏠</span> Nome Attività</h3>
-            <p style="font-size: 13px; color: #64748b; margin-bottom: 12px;">Il nome pubblico del tuo locale.</p>
-            <input type="text" id="wiz-nome-azienda" placeholder="Es. Ristorante da Mario" style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 15px; box-sizing: border-box; transition: all 0.2s;">
+      <!-- Card 1: Identità & Comportamento -->
+      <div class="wiz-card">
+        <h3 class="wiz-card-title"><span>🏠</span> Identità &amp; Comportamento</h3>
+        <div class="wiz-grid-2">
+          <div>
+            <label class="wiz-label" for="wiz-nome-azienda">Nome Attività</label>
+            <input type="text" id="wiz-nome-azienda" class="wiz-input" placeholder="Es. Ristorante da Mario">
           </div>
-
-          <!-- 4. Layout Colonne -->
-          <div class="wizard-step" style="padding: 24px; border: 1px solid #e2e8f0; border-radius: 16px; background: #ffffff; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
-            <h3 style="margin-top: 0; color: #1e293b; display: flex; align-items: center; gap: 8px; font-size: 16px;"><span>📋</span> Layout Griglia</h3>
-            <p style="font-size: 13px; color: #64748b; margin-bottom: 12px;">Larghezza blocchi del personale.</p>
-            <select id="wiz-col-mode" style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 15px; box-sizing: border-box; background: white; cursor: pointer;">
-              <option value="2">A 2 Colonne (Consigliato, compatto)</option>
-              <option value="1">A 1 Colonna (Per nomi molto lunghi)</option>
+          <div>
+            <label class="wiz-label" for="wiz-col-mode">Layout Griglia</label>
+            <select id="wiz-col-mode" class="wiz-input">
+              <option value="2">2 Colonne (Compatto, consigliato)</option>
+              <option value="1">1 Colonna (Per nomi lunghi)</option>
             </select>
           </div>
-      </div>
+        </div>
 
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; margin-bottom: 24px;">
-          <!-- 2. Turni -->
-          <div class="wizard-step" style="padding: 24px; border: 1px solid #e2e8f0; border-radius: 16px; background: #ffffff; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
-            <h3 style="margin-top: 0; color: #1e293b; display: flex; align-items: center; gap: 8px; font-size: 16px;"><span>⏰</span> Configura i Turni</h3>
-            <p style="font-size: 12px; color: #64748b; margin-bottom: 15px; background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px dashed #cbd5e1;">
-              <strong>Regola:</strong> <code>Nome Turno : Fascia</code><br>
-              (es. <em>Camere : mattina</em>)
-            </p>
-            <textarea id="wiz-turni" rows="6" style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 14px; font-family: monospace; box-sizing: border-box; line-height: 1.5;" placeholder="Camere : mattina&#10;Cucina : pranzo&#10;Sala : pranzo"></textarea>
+        <label class="wiz-switch-card wiz-switch-card-wide" style="margin-top: 16px;">
+          <div class="wiz-switch-text">
+            <strong>⏰ Orario personalizzato per persona</strong>
+            <span>Se attivo, cliccando un turno si apre il pop-up orario (es. 18-CH). Se disattivo, niente pop-up orario: click singolo mette in dubbio (?), doppio click rimuove la persona.</span>
           </div>
-
-          <!-- 3. Reparti -->
-          <div class="wizard-step" style="padding: 24px; border: 1px solid #e2e8f0; border-radius: 16px; background: #ffffff; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
-            <h3 style="margin-top: 0; color: #1e293b; display: flex; align-items: center; gap: 8px; font-size: 16px;"><span>👥</span> Reparti Personale</h3>
-            <p style="font-size: 12px; color: #64748b; margin-bottom: 15px; background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px dashed #cbd5e1;">
-              Scrivi un reparto per riga.<br> (es. <em>Sala, Cucina, Pizzeria</em>)
-            </p>
-            <textarea id="wiz-reparti" rows="6" style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 14px; font-family: monospace; box-sizing: border-box; line-height: 1.5;" placeholder="Camere&#10;Cucina&#10;Sala"></textarea>
-          </div>
-      </div>
-
-      <!-- 5. Advanced / Time Slots -->
-      <div class="wizard-step" style="padding: 24px; border: 1px solid #e2e8f0; border-radius: 16px; background: #ffffff; box-shadow: 0 2px 4px rgba(0,0,0,0.02); margin-bottom: 30px;">
-        <h3 style="margin-top: 0; color: #1e293b; display: flex; align-items: center; gap: 8px; font-size: 16px;"><span>⚙️</span> Impostazioni Avanzate</h3>
-        <label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer; padding: 10px 0;">
-            <div>
-                <div style="font-size: 15px; font-weight: 500; color: #334155;">Richiedi Orario Automaticamente</div>
-                <div style="font-size: 13px; color: #64748b; margin-top: 4px;">Apre in automatico la striscia per la fascia oraria ogni volta che assegni un turno.</div>
-            </div>
-            <div>
-                <input type="checkbox" id="wiz-enable-time" style="width: 22px; height: 22px; cursor: pointer;">
-            </div>
+          <span class="wiz-switch">
+            <input type="checkbox" id="wiz-enable-time">
+            <span class="wiz-slider"></span>
+          </span>
         </label>
       </div>
 
-      <button id="wiz-btn-genera" class="btn" style="background: #2563eb; width: 100%; padding: 16px; font-size: 16px; border: none; border-radius: 12px; cursor: pointer; color: white; font-weight: 600; box-shadow: 0 4px 6px -1px rgba(37, 99, 235, 0.2);">Salva Configurazione 🚀</button>
+      <!-- Card 2: Turni della Griglia -->
+      <div class="wiz-card">
+        <h3 class="wiz-card-title"><span>🕒</span> Turni della Griglia</h3>
+        <p class="wiz-card-desc">Aggiungi, rinomina o rimuovi le righe della settimana e scegli la fascia oraria di ciascun turno.</p>
+        <div id="wiz-shifts-list" class="wiz-shifts-list"></div>
+        <button type="button" id="wiz-add-shift-btn" class="wiz-btn-secondary" style="margin-top: 10px;">+ Aggiungi turno</button>
+      </div>
+
+      <!-- Card 3: Reparti del Personale -->
+      <div class="wiz-card">
+        <h3 class="wiz-card-title"><span>👥</span> Reparti del Personale</h3>
+        <p class="wiz-card-desc">Gestisci i gruppi in cui è diviso lo staff nella barra laterale e nell'app dipendenti.</p>
+        <div id="wiz-reparti-chips" class="wiz-chips"></div>
+        <div class="wiz-add-row">
+          <input type="text" id="wiz-new-reparto" class="wiz-input" placeholder="Aggiungi reparto (es. Bar, Pizzeria, Magazzino)...">
+          <button type="button" id="wiz-add-reparto-btn" class="wiz-btn-secondary">+ Aggiungi</button>
+        </div>
+      </div>
+
+      <!-- Card 4: Moduli & Funzionalità Attive -->
+      <div class="wiz-card">
+        <h3 class="wiz-card-title"><span>🧩</span> Moduli &amp; Funzionalità Attive</h3>
+        <p class="wiz-card-desc">Attiva o disattiva in qualsiasi momento le funzioni disponibili per questa attività.</p>
+        <div class="wiz-modules-grid">
+          <label class="wiz-switch-card">
+            <div class="wiz-switch-text">
+              <strong>⏱️ Timbratore Presenze &amp; Report</strong>
+              <span>Timbratura digitale ed export ore mensili</span>
+            </div>
+            <span class="wiz-switch">
+              <input type="checkbox" class="wiz-mod-toggle" data-mod="mod_timbratore">
+              <span class="wiz-slider"></span>
+            </span>
+          </label>
+          <label class="wiz-switch-card">
+            <div class="wiz-switch-text">
+              <strong>🏖️ Gestione Assenze Online</strong>
+              <span>Link richieste ferie e permessi per lo staff</span>
+            </div>
+            <span class="wiz-switch">
+              <input type="checkbox" class="wiz-mod-toggle" data-mod="mod_assenze">
+              <span class="wiz-slider"></span>
+            </span>
+          </label>
+          <label class="wiz-switch-card">
+            <div class="wiz-switch-text">
+              <strong>📊 Statistiche &amp; Ore</strong>
+              <span>Panoramica ore e carichi di lavoro</span>
+            </div>
+            <span class="wiz-switch">
+              <input type="checkbox" class="wiz-mod-toggle" data-mod="mod_statistiche">
+              <span class="wiz-slider"></span>
+            </span>
+          </label>
+          <label class="wiz-switch-card">
+            <div class="wiz-switch-text">
+              <strong>📄 Copia / Clona Settimana</strong>
+              <span>Duplica rapidamente la settimana precedente</span>
+            </div>
+            <span class="wiz-switch">
+              <input type="checkbox" class="wiz-mod-toggle" data-mod="mod_clonazione">
+              <span class="wiz-slider"></span>
+            </span>
+          </label>
+          <label class="wiz-switch-card">
+            <div class="wiz-switch-text">
+              <strong>📥 Esporta PDF &amp; CSV (Excel)</strong>
+              <span>Esportazione e importazione fogli di calcolo</span>
+            </div>
+            <span class="wiz-switch">
+              <input type="checkbox" class="wiz-mod-toggle" data-mod="mod_export_payroll">
+              <span class="wiz-slider"></span>
+            </span>
+          </label>
+          <label class="wiz-switch-card">
+            <div class="wiz-switch-text">
+              <strong>🔔 Notifiche Push</strong>
+              <span>Avvisi push automatici sui telefoni</span>
+            </div>
+            <span class="wiz-switch">
+              <input type="checkbox" class="wiz-mod-toggle" data-mod="mod_notifiche_push">
+              <span class="wiz-slider"></span>
+            </span>
+          </label>
+          <label class="wiz-switch-card">
+            <div class="wiz-switch-text">
+              <strong>⚖️ Controllo Riposi (7gg)</strong>
+              <span>Verifica riposo settimanale e limiti legali</span>
+            </div>
+            <span class="wiz-switch">
+              <input type="checkbox" class="wiz-mod-toggle" data-mod="mod_compliance_legale">
+              <span class="wiz-slider"></span>
+            </span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Card 5: Link Rapidi per lo Staff -->
+      <div class="wiz-card" id="wiz-links-card" style="display: none;">
+        <h3 class="wiz-card-title"><span>🔗</span> Link Rapidi per lo Staff</h3>
+        <p class="wiz-card-desc">Condividi questi indirizzi con i tuoi dipendenti per assenze, turni e timbrature.</p>
+        <div class="wiz-link-row">
+          <label class="wiz-label" for="wiz-link-assenze">Richiesta Assenze</label>
+          <div class="wiz-link-input-wrap">
+            <input type="text" id="wiz-link-assenze" class="wiz-input" readonly>
+            <button type="button" class="wiz-btn-secondary wiz-copy-link-btn" data-target="wiz-link-assenze">Copia</button>
+          </div>
+        </div>
+        <div class="wiz-link-row">
+          <label class="wiz-label" for="wiz-link-app">App Dipendenti</label>
+          <div class="wiz-link-input-wrap">
+            <input type="text" id="wiz-link-app" class="wiz-input" readonly>
+            <button type="button" class="wiz-btn-secondary wiz-copy-link-btn" data-target="wiz-link-app">Copia</button>
+          </div>
+        </div>
+        <div class="wiz-link-row" id="wiz-link-timbratore-row">
+          <label class="wiz-label" for="wiz-link-timbratore">Timbratore Presenze</label>
+          <div class="wiz-link-input-wrap">
+            <input type="text" id="wiz-link-timbratore" class="wiz-input" readonly>
+            <button type="button" class="wiz-btn-secondary wiz-copy-link-btn" data-target="wiz-link-timbratore">Copia</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 6: Zona Pericolo -->
+      <div class="wiz-card wiz-danger-card" id="wiz-danger-card" style="display: none;">
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+          <div>
+            <h3 class="wiz-card-title" style="color:#b91c1c; margin-bottom:4px;"><span>⚠️</span> Zona Pericolo</h3>
+            <p class="wiz-card-desc" style="margin:0; color:#7f1d1d;">Elimina definitivamente l'attività con tutti i suoi turni, dipendenti, assenze e timbrature.</p>
+          </div>
+          <button type="button" id="wiz-btn-delete-azienda" class="wiz-btn-danger">🗑️ Elimina definitivamente questa attività</button>
+        </div>
+      </div>
+
+      <!-- Barra Azioni Inferiore -->
+      <div class="wiz-bottom-actions">
+        <button type="button" id="wiz-btn-genera" class="wiz-btn-primary" style="flex:1;">💾 Salva Modifiche</button>
+        <button type="button" id="wiz-btn-annulla" class="wiz-btn-secondary">Annulla</button>
+      </div>
     </div>
   </div>
 
@@ -389,27 +509,6 @@
 
     </div>
   </div>
-  <div id="settings-modal" class="modal" style="display:none; position:fixed; z-index:9000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.5); justify-content:center; align-items:center;">
-    <div class="modal-content" style="background:white; padding:25px; border-radius:16px; width:90%; max-width:450px; box-shadow:0 10px 25px rgba(0,0,0,0.2);">
-      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 15px; margin-bottom: 20px;">
-          <h2 style="margin: 0; font-size: 20px; color: #1e293b;">Impostazioni Attività</h2>
-          <span class="close-modal" id="close-settings-modal" style="font-size:24px; cursor:pointer; color:#64748b;">&times;</span>
-      </div>
-      <div style="margin-bottom: 15px;">
-          <label style="display: block; margin-bottom: 5px; color: #475569; font-weight: 500; font-size: 14px;">Nome Attività</label>
-          <input type="text" id="settings-nome-azienda" style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 15px; box-sizing: border-box;" placeholder="Es. Bar Roma">
-      </div>
-      <div style="background: linear-gradient(135deg, #f0f9ff, #e0f2fe); border: 1px solid #bae6fd; border-radius: 10px; padding: 15px; margin-bottom: 20px;">
-          <div style="font-size: 13px; font-weight: 700; color: #0284c7; margin-bottom: 5px; text-transform: uppercase;">✨ PRO FEATURE</div>
-          <p style="margin: 0; font-size: 14px; color: #0369a1;">Personalizzazione Colori e Logo aziendale sulle stampe. (In arrivo)</p>
-      </div>
-      <button id="btn-save-settings" class="btn" style="width: 100%; background: #3b82f6; color: white; padding: 12px; font-size: 16px; font-weight: 600; border:none; border-radius:10px; cursor:pointer;">Salva Modifiche</button>
-      <div style="text-align: center; margin-top: 15px;">
-          <button id="btn-delete-azienda" style="background: none; border: none; color: #ef4444; font-size: 13px; cursor: pointer; text-decoration: underline;">Elimina definitivamente l'attività</button>
-      </div>
-    </div>
-  </div>
-
   <div id="loading-spinner" class="loader" style="display: none;"></div>
 
   <div id="workspace-container" style="display:none; width: 100%; height: 100%; overflow: hidden;">
@@ -584,48 +683,13 @@
   
   </div>
 
-  <div id="settings-modal" class="modal">
-    <div class="modal-content" style="max-width: 500px;">
-      <span class="close-button" id="close-settings-modal">&times;</span>
-      <h2 id="settings-title">⚙️ Impostazioni Azienda</h2>
-      <p style="font-size: 13px; color: #666;">Configura la struttura della tua attività. Compila tutti i dati per generare l'ambiente di lavoro.</p>
-
-      <div id="settings-link-section" style="margin-bottom: 20px; padding: 15px; background: #f0f4ff; border-radius: 8px; border: 1px solid #cce5ff;">
-        <h3 style="margin-top: 0; font-size: 16px; color: #1f4e9a;">Condividi con i dipendenti</h3>
-        <p style="font-size: 13px; color: #555; margin-bottom: 10px;">Invia questo link ai tuoi dipendenti per far loro inserire le richieste di assenza. <b>Se aprono il file senza questo link, darà errore.</b></p>
-        <input type="text" id="share-link-input" readonly style="width: 100%; padding: 10px; font-size: 14px; margin-bottom: 10px; border: 1px solid #2b8cff; border-radius: 5px; background: #fff; cursor: pointer;">
-        <button class="btn" id="copy-link-btn" style="width: 100%; background: #1f4e9a;">Copia Link</button>
-      </div>
-
-      <div style="margin-bottom: 20px;">
-        <h3 style="font-size: 16px;">1. Turni (Colonne)</h3>
-        <p style="font-size: 12px; color: #666; margin-bottom: 10px;">Es: "Camere", "Cucina pranzo", "Sala cena". Scrivi un turno per riga separato da virgola, indicando la fascia (mattina/pranzo/cena).</p>
-        <textarea id="settings-turni" rows="5" style="font-family: monospace; font-size: 13px;" placeholder="Camere: mattina&#10;Cucina pranzo: pranzo&#10;Sala pranzo: pranzo&#10;Cucina cena: cena&#10;Sala cena: cena"></textarea>
-      </div>
-
-      <div style="margin-bottom: 20px;">
-        <h3 style="font-size: 16px;">2. Reparti</h3>
-        <p style="font-size: 12px; color: #666; margin-bottom: 10px;">Scrivi i nomi dei reparti (es. Camere, Cucina, Sala), uno per riga.</p>
-        <textarea id="settings-reparti" rows="4" style="font-family: monospace; font-size: 13px;" placeholder="Camere&#10;Cucina&#10;Sala"></textarea>
-      </div>
-
-      <div style="margin-bottom: 20px;">
-        <h3 style="font-size: 16px;">3. Personale</h3>
-        <p style="font-size: 12px; color: #666; margin-bottom: 10px;">Aggiungi il tuo personale. Scrivi un nome per riga seguito da virgola e il suo reparto. (Es: "Mario Rossi, Sala"). Opzionalmente puoi aggiungere "fisso" e "camere".</p>
-        <textarea id="settings-staff" rows="6" style="font-family: monospace; font-size: 13px;" placeholder="Mario Rossi, Sala&#10;Luigi, Cucina, fisso&#10;Anna, Camere, fisso, camere"></textarea>
-      </div>
-
-      <button id="save-settings-btn" class="btn" style="background: #28a745; width: 100%; padding: 12px; font-size: 16px;">Salva e Genera Griglia</button>
-    </div>
-  </div>
-
   <script type="module" src="js/config.js?v=10"></script>
   <script type="module" src="js/modules/auth.js?v=10"></script>
   <script type="module" src="js/modules/notifications.js?v=10"></script>
   <script type="module" src="js/modules/export.js?v=10"></script>
   <script type="module" src="js/modules/timbrature.js?v=11"></script>
   <script type="module" src="js/modules/stats.js?v=10"></script>
-  <script src="script.js?v=15"></script>
+  <script src="script.js?v=16"></script>
 
   <!-- MODALE STATISTICHE -->
   <div id="stats-modal" class="modal">

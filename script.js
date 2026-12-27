@@ -285,7 +285,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         e.stopPropagation();
                         currentAziendaId = az.id;
                         await loadConfig();
-                        mostraWizard();
+                        mostraWizard('dashboard');
                         return;
                     }
                     
@@ -317,110 +317,230 @@ document.addEventListener('DOMContentLoaded', () => {
 
     }
 
-            async function mostraWizard() {
+    const DEFAULT_MODULI_ATTIVI = {
+        mod_timbratore: true,
+        mod_assenze: true,
+        mod_compliance_legale: false,
+        mod_notifiche_push: false,
+        mod_export_payroll: false,
+        mod_statistiche: true,
+        mod_clonazione: true
+    };
+
+    const wizardState = {
+        returnTo: 'dashboard',
+        shifts: [],
+        reparti: [],
+        moduli: { ...DEFAULT_MODULI_ATTIVI }
+    };
+
+    function escapeWizAttr(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+    }
+
+    function renderWizShifts() {
+        const listEl = document.getElementById('wiz-shifts-list');
+        if (!listEl) return;
+        listEl.innerHTML = '';
+
+        const fasceOptions = [
+            { value: 'mattina', label: 'Mattina' },
+            { value: 'pranzo', label: 'Pranzo' },
+            { value: 'pomeriggio', label: 'Pomeriggio' },
+            { value: 'cena', label: 'Cena' },
+            { value: 'notte', label: 'Notte' },
+            { value: 'generale', label: 'Generale' }
+        ];
+
+        wizardState.shifts.forEach((sh, idx) => {
+            const row = document.createElement('div');
+            row.className = 'wiz-shift-row';
+            const optionsHtml = fasceOptions.map(opt =>
+                `<option value="${opt.value}" ${sh.fascia === opt.value ? 'selected' : ''}>${opt.label}</option>`
+            ).join('');
+            row.innerHTML = `
+                <input type="text" class="wiz-input wiz-shift-name" value="${escapeWizAttr(sh.name)}" placeholder="Es. Sala pranzo, Turno mattina..." data-idx="${idx}">
+                <select class="wiz-input wiz-shift-fascia" data-idx="${idx}">${optionsHtml}</select>
+                <button type="button" class="wiz-shift-remove" title="Rimuovi turno" data-idx="${idx}">&times;</button>
+            `;
+            row.querySelector('.wiz-shift-name').addEventListener('input', (e) => {
+                wizardState.shifts[idx].name = e.target.value;
+            });
+            row.querySelector('.wiz-shift-fascia').addEventListener('change', (e) => {
+                wizardState.shifts[idx].fascia = e.target.value;
+            });
+            row.querySelector('.wiz-shift-remove').addEventListener('click', () => {
+                if (wizardState.shifts.length <= 1) {
+                    showToast('Serve almeno un turno.');
+                    return;
+                }
+                wizardState.shifts.splice(idx, 1);
+                renderWizShifts();
+            });
+            listEl.appendChild(row);
+        });
+    }
+
+    function renderWizReparti() {
+        const chipsEl = document.getElementById('wiz-reparti-chips');
+        if (!chipsEl) return;
+        chipsEl.innerHTML = '';
+
+        if (wizardState.reparti.length === 0) {
+            chipsEl.innerHTML = '<span style="font-size:12.5px; color:#94a3b8;">Nessun reparto inserito. Aggiungine almeno uno sotto.</span>';
+            return;
+        }
+
+        wizardState.reparti.forEach((rep, idx) => {
+            const chip = document.createElement('span');
+            chip.className = 'wiz-chip';
+            const label = document.createElement('span');
+            label.textContent = rep;
+            const rmBtn = document.createElement('button');
+            rmBtn.type = 'button';
+            rmBtn.title = `Rimuovi ${rep}`;
+            rmBtn.innerHTML = '&times;';
+            rmBtn.addEventListener('click', () => {
+                if (wizardState.reparti.length <= 1) {
+                    showToast('Serve almeno un reparto.');
+                    return;
+                }
+                wizardState.reparti.splice(idx, 1);
+                renderWizReparti();
+            });
+            chip.appendChild(label);
+            chip.appendChild(rmBtn);
+            chipsEl.appendChild(chip);
+        });
+    }
+
+    function syncWizTimbratoreLinkRow() {
+        const timbRow = document.getElementById('wiz-link-timbratore-row');
+        if (!timbRow) return;
+        timbRow.style.display = wizardState.moduli.mod_timbratore ? 'block' : 'none';
+    }
+
+    function syncWizModuliCheckboxes() {
+        document.querySelectorAll('.wiz-mod-toggle[data-mod]').forEach(cb => {
+            const key = cb.dataset.mod;
+            cb.checked = Boolean(wizardState.moduli[key]);
+        });
+        syncWizTimbratoreLinkRow();
+    }
+
+    function populateWizLinks() {
+        const linksCard = document.getElementById('wiz-links-card');
+        if (!linksCard) return;
+        if (!currentAziendaId) {
+            linksCard.style.display = 'none';
+            return;
+        }
+        const baseUrl = window.location.href.split('?')[0].split('#')[0].replace(/index\.html$/, '').replace(/\/$/, '');
+        const assenzeEl = document.getElementById('wiz-link-assenze');
+        const appEl = document.getElementById('wiz-link-app');
+        const timbEl = document.getElementById('wiz-link-timbratore');
+        if (assenzeEl) assenzeEl.value = `${baseUrl}/richiesta_assenze.html?id=${encodeURIComponent(currentAziendaId)}`;
+        if (appEl) appEl.value = `${baseUrl}/app_dipendente.html`;
+        if (timbEl) timbEl.value = `${baseUrl}/timbratore.html?id=${encodeURIComponent(currentAziendaId)}`;
+        linksCard.style.display = 'block';
+        syncWizTimbratoreLinkRow();
+    }
+
+    async function chiudiWizard() {
+        if (wizardState.returnTo === 'workspace' && currentAziendaId) {
+            await avviaWorkspace();
+        } else {
+            await controllaStatoLogin();
+        }
+    }
+
+    async function mostraWizard(returnTo = 'dashboard') {
+        wizardState.returnTo = returnTo;
         document.getElementById('auth-overlay').style.display = 'none';
         document.getElementById('workspace-container').style.display = 'none';
-        document.getElementById('wizard-container').style.display = 'flex';
-        const shareInput = document.getElementById('share-link-input');
-        if (shareInput) {
-            shareInput.value = currentAziendaId ? (window.location.origin + window.location.pathname + '?id=' + currentAziendaId) : '';
-        }
         document.getElementById('dashboard-container').style.display = 'none';
-        
+        document.getElementById('wizard-container').style.display = 'block';
+        document.getElementById('wizard-container').scrollTop = 0;
+
+        const titleEl = document.getElementById('wizard-title');
+        const subtitleEl = document.getElementById('wizard-subtitle');
+        const saveBottomBtn = document.getElementById('wiz-btn-genera');
+        const saveTopBtn = document.getElementById('wiz-btn-save-top');
+        const dangerCard = document.getElementById('wiz-danger-card');
+        const nomeInput = document.getElementById('wiz-nome-azienda');
+        const colSelect = document.getElementById('wiz-col-mode');
+        const enableTimeCb = document.getElementById('wiz-enable-time');
+
         if (currentAziendaId) {
-            document.getElementById('wiz-btn-genera').textContent = "Aggiorna Configurazione Azienda 🚀";
-            const { data: azData } = await window.supabaseClient.from('aziende').select('nome_ristorante').eq('id', currentAziendaId).single();
-            if (azData) document.getElementById('wiz-nome-azienda').value = azData.nome_ristorante || '';
-            
-            const turniStr = turni.map(t => {
-                const f = fasceOrarie[t.toLowerCase().replace(/\s+/g, "_")] || "generale";
-                return t + ": " + f;
-            }).join('\n');
-            document.getElementById('wiz-turni').value = turniStr;
+            if (titleEl) titleEl.textContent = '⚙️ Configura Attività';
+            if (subtitleEl) subtitleEl.textContent = 'Modifica turni, reparti, tag orari e moduli attivi per questa attività.';
+            if (saveBottomBtn) saveBottomBtn.textContent = '💾 Salva Modifiche';
+            if (saveTopBtn) saveTopBtn.textContent = '💾 Salva Modifiche';
+            if (dangerCard) dangerCard.style.display = 'block';
 
-            if (repartiAzienda) {
-                document.getElementById('wiz-reparti').value = repartiAzienda.join('\n');
-            }
-            
-            // Carica la preferenza layout colonne
-            const wizColMode = document.getElementById('wiz-col-mode');
-            if (wizColMode) {
-                let isOneCol = localStorage.getItem('one-col-mode') === 'true';
-                wizColMode.value = isOneCol ? "1" : "2";
+            await loadConfig();
+            const { data: azData } = await window.supabaseClient
+                .from('aziende')
+                .select('nome_ristorante, moduli_attivi')
+                .eq('id', currentAziendaId)
+                .single();
+
+            if (nomeInput) nomeInput.value = azData?.nome_ristorante || '';
+
+            const cfgLayout = window.currentConfig && window.currentConfig.layoutColonne;
+            const isOneCol = cfgLayout !== undefined
+                ? (cfgLayout === 1 || cfgLayout === '1')
+                : (localStorage.getItem('one-col-mode') === 'true');
+            if (colSelect) colSelect.value = isOneCol ? '1' : '2';
+
+            if (enableTimeCb) {
+                enableTimeCb.checked = (window.currentConfig && window.currentConfig.enableTimeTags !== undefined)
+                    ? Boolean(window.currentConfig.enableTimeTags)
+                    : true;
             }
 
-            const wizEnableTime = document.getElementById('wiz-enable-time');
-            if (wizEnableTime) {
-                // Se enableTimeTags non è definito, di default è true per retrocompatibilità
-                wizEnableTime.checked = (window.currentConfig && window.currentConfig.enableTimeTags !== undefined) 
-                                        ? window.currentConfig.enableTimeTags 
-                                        : true;
-            }
-            
-            const stData = await loadStaff();
-            if (stData) {
-                const staffStr = stData.map(s => {
-                    let str = s.name + ", " + s.reparto;
-                    if (s.is_fisso) str += ", fisso";
-                    if (s.fa_camere) str += ", camere";
-                    return str;
-                }).join('\n');
-                
-            }
-        } else {
-            document.getElementById('wiz-btn-genera').textContent = "Genera Ambiente di Lavoro 🚀";
-            
-            document.getElementById('wiz-nome-azienda').value = '';
-            
-            // Pre-fill da una configurazione esistente
-            const { data: existingConfigs } = await window.supabaseClient.from('griglie_turni').select('dati_griglia').eq('data_lunedi', '1970-01-01').limit(1);
-            if (existingConfigs && existingConfigs.length > 0) {
-                const config = typeof existingConfigs[0].dati_griglia === 'string' ? JSON.parse(existingConfigs[0].dati_griglia) : existingConfigs[0].dati_griglia;
-                if (config.turni && config.fasceOrarie) {
-                    const turniStr = config.turni.map(t => {
-                        const f = config.fasceOrarie[t.toLowerCase().replace(/\s+/g, "_")] || "generale";
-                        return t + ": " + f;
-                    }).join('\n');
-                    document.getElementById('wiz-turni').value = turniStr;
-                }
-                if (config.repartiAzienda) {
-                    document.getElementById('wiz-reparti').value = config.repartiAzienda.join('\n');
-                }
-                const wizEnableTime = document.getElementById('wiz-enable-time');
-                if (wizEnableTime) {
-                    wizEnableTime.checked = config.enableTimeTags !== undefined ? config.enableTimeTags : true;
-                }
-            } else {
-                document.getElementById('wiz-turni').value = '';
-                document.getElementById('wiz-reparti').value = '';
-                const wizEnableTime = document.getElementById('wiz-enable-time');
-                if (wizEnableTime) wizEnableTime.checked = true;
-            }
-        }
-        
-        // Add cancel button if not present
-        if (!document.getElementById('wiz-btn-annulla')) {
-            const cancelBtn = document.createElement('button');
-            cancelBtn.id = 'wiz-btn-annulla';
-            cancelBtn.className = 'btn secondary';
-            cancelBtn.textContent = 'Annulla';
-            cancelBtn.style.cssText = 'width: 100%; padding: 15px; font-size: 18px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; margin-top: 10px;';
-            cancelBtn.onclick = () => {
-                if (!currentAziendaId && (document.getElementById('wiz-nome-azienda').value !== '' || document.getElementById('wiz-turni').value !== '')) {
-                    if (!confirm("Sei sicuro di voler annullare? Le modifiche andranno perse.")) return;
-                }
-                location.reload();
+            const validFasce = new Set(['mattina', 'pranzo', 'pomeriggio', 'cena', 'notte', 'generale']);
+            wizardState.shifts = (Array.isArray(turni) && turni.length > 0 ? turni : ['Mattina', 'Pomeriggio']).map(t => {
+                const rawF = (fasceOrarie && fasceOrarie[t.toLowerCase().replace(/\s+/g, '_')]) || 'generale';
+                const normF = String(rawF).trim().toLowerCase();
+                return { name: t, fascia: validFasce.has(normF) ? normF : 'generale' };
+            });
+
+            wizardState.reparti = (Array.isArray(repartiAzienda) && repartiAzienda.length > 0)
+                ? repartiAzienda.slice()
+                : ['Sala', 'Cucina'];
+
+            wizardState.moduli = {
+                ...DEFAULT_MODULI_ATTIVI,
+                ...((azData && azData.moduli_attivi && typeof azData.moduli_attivi === 'object') ? azData.moduli_attivi : {})
             };
-            document.getElementById('wiz-btn-genera').parentNode.appendChild(cancelBtn);
         } else {
-            document.getElementById('wiz-btn-annulla').style.display = 'block';
-            document.getElementById('wiz-btn-annulla').onclick = () => {
-                if (!currentAziendaId && (document.getElementById('wiz-nome-azienda').value !== '' || document.getElementById('wiz-turni').value !== '')) {
-                    if (!confirm("Sei sicuro di voler annullare? Le modifiche andranno perse.")) return;
-                }
-                location.reload();
-            };
+            if (titleEl) titleEl.textContent = '✨ Nuova Attività';
+            if (subtitleEl) subtitleEl.textContent = 'Configura turni, reparti e funzioni iniziali del nuovo locale.';
+            if (saveBottomBtn) saveBottomBtn.textContent = '🚀 Crea Attività';
+            if (saveTopBtn) saveTopBtn.textContent = '🚀 Crea Attività';
+            if (dangerCard) dangerCard.style.display = 'none';
+            if (nomeInput) nomeInput.value = '';
+            if (colSelect) colSelect.value = '2';
+            if (enableTimeCb) enableTimeCb.checked = true;
+
+            wizardState.shifts = [
+                { name: 'Mattina', fascia: 'mattina' },
+                { name: 'Pranzo', fascia: 'pranzo' },
+                { name: 'Cena', fascia: 'cena' }
+            ];
+            wizardState.reparti = ['Sala', 'Cucina'];
+            wizardState.moduli = { ...DEFAULT_MODULI_ATTIVI };
         }
+
+        renderWizShifts();
+        renderWizReparti();
+        syncWizModuliCheckboxes();
+        populateWizLinks();
     }
 
         async function avviaWorkspace() {
@@ -512,6 +632,10 @@ document.addEventListener('DOMContentLoaded', () => {
             mod_statistiche: true,
             mod_clonazione: true
         };
+
+        // Timbratore
+        const timbratoreBtn = document.getElementById('timbratoreBtn');
+        if (timbratoreBtn) timbratoreBtn.style.display = moduli.mod_timbratore ? 'inline-block' : 'none';
 
         // Assenze
         const absBtn = document.getElementById('open-absences-btn');
@@ -616,11 +740,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if(btnReset) btnReset.style.display = isLoggedIn ? 'inline-block' : 'none';
         if(btnManageStaff) btnManageStaff.style.display = isLoggedIn ? 'inline-block' : 'none';
         if(btnPublish) btnPublish.style.display = 'inline-block';
-        if(btnSettings) btnSettings.style.display = isLoggedIn ? 'inline-block' : 'none';
         if(btnImportCsv) btnImportCsv.style.display = isLoggedIn ? 'inline-block' : 'none';
         if(btnSettings) {
             btnSettings.style.display = isLoggedIn ? 'inline-block' : 'none';
-            btnSettings.addEventListener('click', mostraWizard);
+            btnSettings.onclick = () => mostraWizard('workspace');
         }
 
         const openAbsencesBtn = document.getElementById('open-absences-btn');
@@ -674,6 +797,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
         async function loadConfig() {
+        window.currentConfig = null;
         if (!supabaseClient || !currentAziendaId) return false;
         const { data, error } = await supabaseClient
             .from('griglie_turni')
@@ -2217,40 +2341,40 @@ document.addEventListener('DOMContentLoaded', () => {
 
     
     
-    document.getElementById('wiz-btn-genera')?.addEventListener('click', async () => {
+    async function salvaConfigurazioneWizard() {
         if (!isLoggedIn) return;
 
-        const nomeAzienda = document.getElementById('wiz-nome-azienda').value.trim();
-        const rawTurni = document.getElementById('wiz-turni').value.split('\n');
-        const rawReparti = document.getElementById('wiz-reparti').value.split('\n');
-        const rawStaff = [];
-
+        const nomeAzienda = (document.getElementById('wiz-nome-azienda')?.value || '').trim();
         if (!nomeAzienda) return alert("Inserisci il nome dell'attività");
 
         const newTurni = [];
         const newFasce = {};
-        rawTurni.forEach(riga => {
-            if (!riga.trim()) return;
-            const parts = riga.split(':');
-            const nomeTurno = parts[0].trim();
-            const fascia = parts[1] ? parts[1].trim().toLowerCase() : "generale";
+        wizardState.shifts.forEach(sh => {
+            const nomeTurno = (sh.name || '').trim();
+            const fascia = (sh.fascia || 'generale').trim().toLowerCase();
             if (nomeTurno) {
                 newTurni.push(nomeTurno);
                 newFasce[nomeTurno.toLowerCase().replace(/\s+/g, "_")] = fascia;
             }
         });
 
-        const newReparti = rawReparti.map(r => r.trim()).filter(r => r);
+        const newReparti = wizardState.reparti.map(r => r.trim()).filter(Boolean);
 
         if (newTurni.length === 0 || newReparti.length === 0) {
             return alert("Devi inserire almeno un turno e un reparto.");
         }
 
-        document.getElementById('wiz-btn-genera').textContent = "Salvataggio in corso...";
-        document.getElementById('wiz-btn-genera').disabled = true;
+        const saveBottomBtn = document.getElementById('wiz-btn-genera');
+        const saveTopBtn = document.getElementById('wiz-btn-save-top');
+        const origBottom = saveBottomBtn ? saveBottomBtn.textContent : '💾 Salva Modifiche';
+        const origTop = saveTopBtn ? saveTopBtn.textContent : '💾 Salva Modifiche';
+        [saveBottomBtn, saveTopBtn].forEach(b => {
+            if (!b) return;
+            b.textContent = 'Salvataggio in corso...';
+            b.disabled = true;
+        });
 
         try {
-            // Seleziona o crea l'ID Azienda
             let targetAziendaId = currentAziendaId;
             let isNew = false;
             if (!targetAziendaId) {
@@ -2266,8 +2390,17 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            // Upsert dell'azienda (assegna owner_id se è nuova)
-            const azPayload = { id: targetAziendaId, nome_ristorante: nomeAzienda };
+            const moduliDaSalvare = { ...DEFAULT_MODULI_ATTIVI };
+            document.querySelectorAll('.wiz-mod-toggle[data-mod]').forEach(cb => {
+                moduliDaSalvare[cb.dataset.mod] = Boolean(cb.checked);
+            });
+            wizardState.moduli = moduliDaSalvare;
+
+            const azPayload = {
+                id: targetAziendaId,
+                nome_ristorante: nomeAzienda,
+                moduli_attivi: moduliDaSalvare
+            };
             if (isNew) azPayload.owner_id = session.user.id;
             const { error: azErr } = await window.supabaseClient.from('aziende').upsert(azPayload);
             if (azErr) throw new Error("Errore salvataggio azienda: " + azErr.message);
@@ -2280,10 +2413,9 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             const colModeSelect = document.getElementById('wiz-col-mode');
-            const layoutColonne = colModeSelect ? parseInt(colModeSelect.value) : 2;
+            const layoutColonne = colModeSelect ? parseInt(colModeSelect.value, 10) : 2;
             localStorage.setItem('one-col-mode', layoutColonne === 1 ? 'true' : 'false');
-            
-            // Applica subito il layout
+
             if (layoutColonne === 1) {
                 document.body.classList.add('one-col-mode');
                 document.getElementById('main')?.classList.add('one-col-mode');
@@ -2293,16 +2425,16 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             const wizEnableTime = document.getElementById('wiz-enable-time');
-            const enableTimeTags = wizEnableTime ? wizEnableTime.checked : true;
+            const enableTimeTags = wizEnableTime ? Boolean(wizEnableTime.checked) : true;
 
-            const configDaSalvare = { 
-                turni: newTurni, 
-                fasceOrarie: newFasce, 
+            const configDaSalvare = {
+                turni: newTurni,
+                fasceOrarie: newFasce,
                 repartiAzienda: newReparti,
                 layoutColonne: layoutColonne,
                 enableTimeTags: enableTimeTags
             };
-            
+
             const { data: existingConfigs } = await supabaseClient
                 .from('griglie_turni')
                 .select('id')
@@ -2322,19 +2454,112 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (insertConfErr) throw new Error("Errore inserimento config: " + insertConfErr.message);
             }
 
-            
+            // Aggiorna cache in memoria così applyAdminModules() riflette subito i nuovi moduli
+            currentAziendaId = targetAziendaId;
+            window.currentConfig = configDaSalvare;
+            if (Array.isArray(window._lastAziendeList)) {
+                const existing = window._lastAziendeList.find(a => a.id === targetAziendaId);
+                if (existing) {
+                    existing.nome_ristorante = nomeAzienda;
+                    existing.moduli_attivi = { ...moduliDaSalvare };
+                } else {
+                    window._lastAziendeList.push(azPayload);
+                }
+            }
 
-            // Non cancelliamo o tocchiamo più lo staff dal wizard per evitare perdita di dati!
-
-            alert("Configurazione salvata con successo!");
-            location.reload();
+            showToast('Configurazione salvata! ✅');
+            if (wizardState.returnTo === 'workspace') {
+                await avviaWorkspace();
+            } else {
+                await controllaStatoLogin();
+            }
         } catch (globalErr) {
             console.error("Errore imprevisto nel wizard:", globalErr);
-            alert("Errore imprevisto durante la generazione: " + (globalErr.message || JSON.stringify(globalErr)));
-            document.getElementById('wiz-btn-genera').textContent = currentAziendaId ? "Aggiorna Configurazione Azienda 🚀" : "Genera Ambiente di Lavoro 🚀";
-            document.getElementById('wiz-btn-genera').disabled = false;
+            alert("Errore imprevisto durante il salvataggio: " + (globalErr.message || JSON.stringify(globalErr)));
+        } finally {
+            [saveBottomBtn, saveTopBtn].forEach((b, i) => {
+                if (!b) return;
+                b.textContent = i === 0 ? origBottom : origTop;
+                b.disabled = false;
+            });
         }
-    });
+    }
+
+    (function bindWizardEvents() {
+        document.getElementById('wiz-btn-genera')?.addEventListener('click', salvaConfigurazioneWizard);
+        document.getElementById('wiz-btn-save-top')?.addEventListener('click', salvaConfigurazioneWizard);
+        document.getElementById('wiz-btn-back')?.addEventListener('click', chiudiWizard);
+        document.getElementById('wiz-btn-annulla')?.addEventListener('click', chiudiWizard);
+
+        document.getElementById('wiz-add-shift-btn')?.addEventListener('click', () => {
+            wizardState.shifts.push({ name: '', fascia: 'generale' });
+            renderWizShifts();
+            const inputs = document.querySelectorAll('#wiz-shifts-list .wiz-shift-name');
+            if (inputs.length) inputs[inputs.length - 1].focus();
+        });
+
+        const addRepartoFromInput = () => {
+            const input = document.getElementById('wiz-new-reparto');
+            const val = (input?.value || '').trim();
+            if (!val) return;
+            if (wizardState.reparti.some(r => r.toLowerCase() === val.toLowerCase())) {
+                showToast('Reparto già presente.');
+                return;
+            }
+            wizardState.reparti.push(val);
+            if (input) input.value = '';
+            renderWizReparti();
+        };
+        document.getElementById('wiz-add-reparto-btn')?.addEventListener('click', addRepartoFromInput);
+        document.getElementById('wiz-new-reparto')?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                addRepartoFromInput();
+            }
+        });
+
+        document.querySelectorAll('.wiz-mod-toggle[data-mod]').forEach(cb => {
+            cb.addEventListener('change', () => {
+                wizardState.moduli[cb.dataset.mod] = Boolean(cb.checked);
+                syncWizTimbratoreLinkRow();
+            });
+        });
+
+        document.querySelectorAll('.wiz-copy-link-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const targetInput = document.getElementById(btn.dataset.target);
+                if (targetInput && targetInput.value) {
+                    copyToClipboard(targetInput.value);
+                }
+            });
+        });
+
+        document.getElementById('wiz-btn-delete-azienda')?.addEventListener('click', async () => {
+            if (!currentAziendaId) return;
+            const nome = (document.getElementById('wiz-nome-azienda')?.value || 'questa attività').trim();
+            if (!confirm(`SEI SICURO di voler eliminare definitivamente "${nome}"?\n\nTutti i turni, dipendenti, assenze, conferme e timbrature verranno cancellati. Questa azione è irreversibile.`)) {
+                return;
+            }
+            const typed = prompt(`Per confermare l'eliminazione definitiva di "${nome}", scrivi ELIMINA:`);
+            if (!typed || typed.trim().toUpperCase() !== 'ELIMINA') {
+                showToast('Eliminazione annullata.');
+                return;
+            }
+            try {
+                let { error } = await window.supabaseClient.rpc('delete_azienda_cascade', { p_azienda_id: currentAziendaId });
+                if (error && (error.code === 'PGRST202' || (error.message && error.message.includes('delete_azienda_cascade')))) {
+                    const retry = await window.supabaseClient.from('aziende').delete().eq('id', currentAziendaId);
+                    error = retry.error;
+                }
+                if (error) throw error;
+                showToast('Attività eliminata definitivamente 🗑️');
+                currentAziendaId = null;
+                await controllaStatoLogin();
+            } catch (e) {
+                alert('Errore eliminazione: ' + (e.message || e));
+            }
+        });
+    })();
 
     // --- FUNZIONI ESPORTAZIONE ED IMPORTAZIONE CSV (delegate a js/modules/export.js) ---
     function esportaCSV() {
@@ -2429,7 +2654,6 @@ document.addEventListener('DOMContentLoaded', () => {
         
         document.getElementById('btn-logout')?.addEventListener('click', effettuaLogout);
 
-        const settingsModal = document.getElementById('settings-modal');
         const timbratoreModal = document.getElementById('timbratore-modal');
         document.getElementById('timbratoreBtn')?.addEventListener('click', () => {
             if(!currentAziendaId) return;
@@ -2463,43 +2687,6 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('btn-generate-report')?.addEventListener('click', generaReportTimbrature);
         document.getElementById('btn-refresh-timbrature')?.addEventListener('click', () => {
             caricaTimbratureDashboard();
-        });
-
-        document.getElementById('settingsBtn')?.addEventListener('click', async () => {
-            if(!currentAziendaId) return;
-            // Load current name
-            try {
-                const { data } = await window.supabaseClient.from('aziende').select('nome_ristorante').eq('id', currentAziendaId).single();
-                if (data) document.getElementById('settings-nome-azienda').value = data.nome_ristorante;
-            } catch(e){}
-            settingsModal.style.display = 'flex';
-        });
-        document.getElementById('close-settings-modal')?.addEventListener('click', () => { settingsModal.style.display = 'none'; });
-        document.getElementById('btn-save-settings')?.addEventListener('click', async () => {
-            const newName = document.getElementById('settings-nome-azienda').value.trim();
-            if(!newName) return;
-            try {
-                const { error } = await window.supabaseClient.from('aziende').update({ nome_ristorante: newName }).eq('id', currentAziendaId);
-                if(error) throw error;
-                alert('Attività aggiornata!');
-                settingsModal.style.display = 'none';
-                controllaStatoLogin(); // Reload dashboard
-            } catch(e) {
-                alert('Errore: ' + e.message);
-            }
-        });
-        document.getElementById('btn-delete-azienda')?.addEventListener('click', async () => {
-            if(!confirm('SEI SICURO? Tutti i turni e i dipendenti di questa attività verranno eliminati. Questa azione è irreversibile.')) return;
-            try {
-                const { error } = await window.supabaseClient.from('aziende').delete().eq('id', currentAziendaId);
-                if(error) throw error;
-                alert('Attività eliminata con successo.');
-                settingsModal.style.display = 'none';
-                currentAziendaId = null;
-                controllaStatoLogin();
-            } catch(e) {
-                alert('Errore: ' + e.message);
-            }
         });
 
         
@@ -2644,7 +2831,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    initSiteLastModified('./script.js?v=15');
+    initSiteLastModified('./script.js?v=16');
     init();
 });
 

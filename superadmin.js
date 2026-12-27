@@ -143,9 +143,10 @@ async function loadAziende() {
                         <div style="font-size:11px; color:#64748b; font-weight:600; margin-bottom:3px;">📅 Scadenza Abbonamento</div>
                         <input type="date" id="scad-${azienda.id}" value="${scadenza}">
                     </div>
-                    <div style="display:flex; gap:8px; align-self:flex-end;">
+                    <div style="display:flex; gap:8px; align-self:flex-end; flex-wrap:wrap;">
                         <button onclick="saveSubscriptionInfo('${azienda.id}')" style="padding:8px 12px; background:#1e293b; color:white; border:none; border-radius:6px; cursor:pointer; font-size:12px; font-weight:600;">💾 Salva Dati</button>
                         <button onclick="openEmailModal('${safeEmail}', '${safeNome}', '${scadenza}', 'rinnovo')" style="padding:8px 12px; background:#f59e0b; color:white; border:none; border-radius:6px; cursor:pointer; font-size:12px; font-weight:600;">📧 Sollecita Rinnovo</button>
+                        <button onclick="deleteAzienda('${azienda.id}', '${safeNome}')" style="padding:8px 12px; background:#ef4444; color:white; border:none; border-radius:6px; cursor:pointer; font-size:12px; font-weight:600;">🗑️ Elimina</button>
                     </div>
                 </div>
 
@@ -163,6 +164,30 @@ async function loadAziende() {
         container.appendChild(card);
     });
 }
+
+window.deleteAzienda = async function(aziendaId, nomeAzienda) {
+    if (!confirm(`Vuoi davvero eliminare definitivamente "${nomeAzienda}"?\n\nVerranno cancellati tutti i turni, dipendenti, assenze, conferme e timbrature. Questa operazione è irreversibile.`)) {
+        return;
+    }
+    const typed = prompt(`Per confermare l'eliminazione definitiva di "${nomeAzienda}", scrivi ELIMINA:`);
+    if (!typed || typed.trim().toUpperCase() !== 'ELIMINA') {
+        showToast('Eliminazione annullata.');
+        return;
+    }
+
+    let { error } = await supabaseClient.rpc('delete_azienda_cascade', { p_azienda_id: aziendaId });
+    if (error && (error.code === 'PGRST202' || (error.message && error.message.includes('delete_azienda_cascade')))) {
+        const retry = await supabaseClient.from('aziende').delete().eq('id', aziendaId);
+        error = retry.error;
+    }
+
+    if (error) {
+        alert('Errore eliminazione azienda: ' + error.message);
+    } else {
+        showToast('Azienda eliminata definitivamente 🗑️');
+        loadAziende();
+    }
+};
 
 window.saveSubscriptionInfo = async function(aziendaId) {
     const emailEl = document.getElementById(`email-${aziendaId}`);

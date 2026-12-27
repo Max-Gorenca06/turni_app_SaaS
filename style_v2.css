@@ -302,3 +302,337 @@ body.print-mode #main.one-col-mode .placed {
   color: #94a3b8;
   flex-shrink: 0;
 }
+
+/* =========================================
+   CONFIGURA / IMPOSTAZIONI ATTIVITA (stile onboarding)
+   ========================================= */
+.wiz-shell {
+  max-width: 900px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+  box-sizing: border-box;
+}
+.wiz-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  background: rgba(241, 245, 249, 0.94);
+  backdrop-filter: blur(8px);
+  padding: 12px 0 16px;
+  margin-bottom: 12px;
+}
+.wiz-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.wiz-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  color: #0f172a;
+}
+.wiz-subtitle {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: #64748b;
+}
+.wiz-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 22px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+.wiz-card-title {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #1e293b;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wiz-card-desc {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: #64748b;
+  line-height: 1.45;
+}
+.wiz-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 10px;
+}
+.wiz-label {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #475569;
+  margin-bottom: 6px;
+}
+.wiz-input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 14px;
+  background: #fff;
+  color: #0f172a;
+  box-sizing: border-box;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.wiz-input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+.wiz-shifts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wiz-shift-row {
+  display: grid;
+  grid-template-columns: 1fr 180px 38px;
+  gap: 8px;
+  align-items: center;
+}
+.wiz-shift-remove {
+  width: 38px;
+  height: 38px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #dc2626;
+  border-radius: 10px;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.wiz-shift-remove:hover {
+  background: #fee2e2;
+}
+.wiz-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+  min-height: 32px;
+}
+.wiz-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.wiz-chip button {
+  background: none;
+  border: none;
+  color: #1d4ed8;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+  font-weight: 700;
+}
+.wiz-chip button:hover {
+  color: #dc2626;
+}
+.wiz-add-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.wiz-modules-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.wiz-switch-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px 14px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.wiz-switch-card:hover {
+  border-color: #cbd5e1;
+  background: #f1f5f9;
+}
+.wiz-switch-card-wide {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+.wiz-switch-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wiz-switch-text strong {
+  font-size: 13.5px;
+  color: #0f172a;
+}
+.wiz-switch-text span {
+  font-size: 12px;
+  color: #64748b;
+  line-height: 1.35;
+}
+.wiz-switch {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 24px;
+  flex-shrink: 0;
+}
+.wiz-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.wiz-slider {
+  position: absolute;
+  cursor: pointer;
+  inset: 0;
+  background: #cbd5e1;
+  transition: 0.2s;
+  border-radius: 999px;
+}
+.wiz-slider:before {
+  position: absolute;
+  content: "";
+  height: 18px;
+  width: 18px;
+  left: 3px;
+  bottom: 3px;
+  background: #fff;
+  transition: 0.2s;
+  border-radius: 50%;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+}
+.wiz-switch input:checked + .wiz-slider {
+  background: #10b981;
+}
+.wiz-switch input:checked + .wiz-slider:before {
+  transform: translateX(20px);
+}
+.wiz-link-row {
+  margin-bottom: 12px;
+}
+.wiz-link-row:last-child {
+  margin-bottom: 0;
+}
+.wiz-link-input-wrap {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.wiz-danger-card {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+.wiz-bottom-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+  align-items: center;
+}
+.wiz-btn-primary {
+  background: #2563eb;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  padding: 12px 18px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.22);
+  transition: background 0.15s, opacity 0.15s;
+}
+.wiz-btn-primary:hover {
+  background: #1d4ed8;
+}
+.wiz-btn-primary:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+.wiz-btn-secondary {
+  background: #fff;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 10px 16px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.wiz-btn-secondary:hover {
+  background: #f8fafc;
+}
+.wiz-btn-back {
+  background: #fff;
+  color: #1e293b;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 9px 14px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wiz-btn-back:hover {
+  background: #f8fafc;
+}
+.wiz-btn-danger {
+  background: #dc2626;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  padding: 11px 16px;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.wiz-btn-danger:hover {
+  background: #b91c1c;
+}
+@media (max-width: 640px) {
+  .wiz-grid-2,
+  .wiz-modules-grid {
+    grid-template-columns: 1fr;
+  }
+  .wiz-shift-row {
+    grid-template-columns: 1fr 120px 38px;
+  }
+  .wiz-add-row,
+  .wiz-link-input-wrap,
+  .wiz-bottom-actions {
+    flex-wrap: wrap;
+  }
+  .wiz-btn-primary {
+    width: 100%;
+  }
+}
