@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TurniCloud · Configuratore & Scheda Cliente</title>
+    <meta name="theme-color" content="#0f172a">
+    <script src="./vendor/supabase.min.js"></script>
+    <style>
+        :root {
+            --bg: #f1f5f9;
+            --surface: #ffffff;
+            --text: #0f172a;
+            --muted: #64748b;
+            --border: #e2e8f0;
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --success: #10b981;
+            --warn: #f59e0b;
+            --danger: #ef4444;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.45;
+        }
+
+        /* TOP BAR */
+        .topbar {
+            background: #0f172a;
+            color: #fff;
+            padding: 14px 22px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.16);
+        }
+        .topbar-title {
+            font-size: 18px;
+            font-weight: 800;
+            margin: 0;
+            letter-spacing: -0.2px;
+        }
+        .topbar-sub {
+            font-size: 12px;
+            color: #94a3b8;
+            margin: 2px 0 0;
+        }
+        .topbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .mode-pill {
+            font-size: 12px;
+            font-weight: 700;
+            padding: 6px 12px;
+            border-radius: 999px;
+            background: rgba(245, 158, 11, 0.18);
+            color: #fde68a;
+            border: 1px solid rgba(251, 191, 36, 0.35);
+        }
+        .mode-pill.connected {
+            background: rgba(16, 185, 129, 0.2);
+            color: #a7f3d0;
+            border-color: rgba(52, 211, 153, 0.4);
+        }
+        .top-btn {
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            text-decoration: none;
+            padding: 7px 13px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .top-btn:hover { background: rgba(255, 255, 255, 0.18); }
+
+        /* LAYOUT */
+        .layout {
+            max-width: 1360px;
+            margin: 0 auto;
+            padding: 22px 18px 60px;
+            display: grid;
+            grid-template-columns: minmax(0, 1.15fr) minmax(360px, 0.85fr);
+            gap: 22px;
+            align-items: start;
+        }
+        @media (max-width: 980px) {
+            .layout {
+                grid-template-columns: 1fr;
+                padding: 14px 12px 48px;
+            }
+            .preview-sticky { position: static !important; }
+        }
+
+        /* CARDS */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 20px 22px;
+            margin-bottom: 18px;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+        }
+        .card-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+        .step-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 28px;
+            height: 28px;
+            border-radius: 10px;
+            background: #dbeafe;
+            color: var(--primary-dark);
+            font-weight: 800;
+            font-size: 14px;
+            margin-right: 8px;
+            flex-shrink: 0;
+        }
+        .card-title {
+            display: flex;
+            align-items: center;
+            font-size: 16.5px;
+            font-weight: 800;
+            margin: 0;
+        }
+        .card-hint {
+            font-size: 12.5px;
+            color: var(--muted);
+            margin: -8px 0 14px;
+        }
+
+        /* FORM CONTROLS */
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+        @media (max-width: 600px) {
+            .grid-2 { grid-template-columns: 1fr; }
+        }
+        label.field-label {
+            display: block;
+            font-size: 12px;
+            font-weight: 700;
+            color: #475569;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+        .input, .select, .textarea {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1.5px solid var(--border);
+            border-radius: 10px;
+            font-size: 14px;
+            font-family: inherit;
+            color: var(--text);
+            background: #f8fafc;
+            outline: none;
+            transition: border-color 0.15s, background 0.15s;
+        }
+        .input:focus, .select:focus, .textarea:focus {
+            border-color: var(--primary);
+            background: #fff;
+        }
+        .textarea { resize: vertical; min-height: 76px; }
+
+        /* SECTOR PRESETS */
+        .sector-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+            gap: 8px;
+            margin-top: 6px;
+        }
+        .sector-btn {
+            border: 1.5px solid var(--border);
+            background: #f8fafc;
+            border-radius: 12px;
+            padding: 10px 10px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #334155;
+            cursor: pointer;
+            text-align: left;
+            font-family: inherit;
+            transition: all 0.15s;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+        .sector-btn:hover { border-color: #93c5fd; background: #eff6ff; }
+        .sector-btn.active {
+            border-color: var(--primary);
+            background: #dbeafe;
+            color: var(--primary-dark);
+            box-shadow: 0 3px 10px rgba(37, 99, 235, 0.16);
+        }
+
+        /* PILL ROW */
+        .pill-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+        .choice-pill {
+            border: 1.5px solid var(--border);
+            background: #fff;
+            color: #334155;
+            padding: 8px 14px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.15s;
+        }
+        .choice-pill:hover { border-color: #93c5fd; }
+        .choice-pill.active {
+            background: var(--primary);
+            color: #fff;
+            border-color: var(--primary);
+            box-shadow: 0 4px 10px rgba(37, 99, 235, 0.22);
+        }
+
+        /* SHIFTS EDITOR */
+        .shift-row {
+            display: grid;
+            grid-template-columns: 1fr 140px 36px;
+            gap: 8px;
+            margin-bottom: 8px;
+            align-items: center;
+        }
+        @media (max-width: 520px) {
+            .shift-row { grid-template-columns: 1fr 110px 34px; }
+        }
+        .icon-del {
+            width: 36px;
+            height: 36px;
+            border-radius: 9px;
+            border: 1px solid #fecaca;
+            background: #fef2f2;
+            color: #dc2626;
+            font-weight: 800;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .btn-soft {
+            border: 1.5px dashed #93c5fd;
+            background: #eff6ff;
+            color: var(--primary-dark);
+            border-radius: 10px;
+            padding: 9px 14px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .btn-soft:hover { background: #dbeafe; }
+
+        /* DEPARTMENTS CHIPS */
+        .chips-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px;
+            margin-bottom: 10px;
+        }
+        .dept-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #eff6ff;
+            color: #1e3a8a;
+            border: 1px solid #bfdbfe;
+            padding: 6px 11px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 700;
+        }
+        .dept-chip button {
+            border: none;
+            background: none;
+            color: #1d4ed8;
+            font-weight: 800;
+            cursor: pointer;
+            padding: 0 2px;
+            font-size: 13px;
+        }
+        .inline-add {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        /* MODULE TOGGLES */
+        .mod-list {
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+        }
+        .mod-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 12px 14px;
+            border: 1.5px solid var(--border);
+            border-radius: 13px;
+            background: #f8fafc;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .mod-item.on {
+            border-color: #93c5fd;
+            background: #eff6ff;
+        }
+        .mod-title {
+            font-size: 14px;
+            font-weight: 800;
+            color: var(--text);
+        }
+        .mod-desc {
+            font-size: 12px;
+            color: var(--muted);
+            margin-top: 2px;
+        }
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 46px;
+            height: 26px;
+            flex-shrink: 0;
+        }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            inset: 0;
+            background: #cbd5e1;
+            transition: 0.2s;
+            border-radius: 999px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 20px;
+            width: 20px;
+            left: 3px;
+            bottom: 3px;
+            background: white;
+            transition: 0.2s;
+            border-radius: 50%;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.18);
+        }
+        .switch input:checked + .slider { background: var(--success); }
+        .switch input:checked + .slider:before { transform: translateX(20px); }
+
+        /* STAFF QUICK LIST */
+        .staff-add-grid {
+            display: grid;
+            grid-template-columns: 1.3fr 1fr 120px 80px auto;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        @media (max-width: 680px) {
+            .staff-add-grid { grid-template-columns: 1fr 1fr; }
+        }
+        .staff-preview-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 12px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            margin-bottom: 6px;
+            font-size: 13px;
+        }
+
+        /* PREVIEW PANEL */
+        .preview-sticky {
+            position: sticky;
+            top: 84px;
+        }
+        .preview-header {
+            background: linear-gradient(135deg, #1e293b, #0f172a);
+            color: #fff;
+            border-radius: 14px;
+            padding: 16px 18px;
+            margin-bottom: 14px;
+        }
+        .preview-company {
+            font-size: 18px;
+            font-weight: 800;
+            margin: 0;
+        }
+        .preview-meta {
+            font-size: 12px;
+            color: #94a3b8;
+            margin-top: 3px;
+        }
+        .mini-table-wrap {
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            margin-bottom: 14px;
+        }
+        .mini-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11.5px;
+            min-width: 340px;
+        }
+        .mini-table th, .mini-table td {
+            border: 1px solid #e2e8f0;
+            padding: 6px 5px;
+            text-align: center;
+            vertical-align: top;
+        }
+        .mini-table th {
+            background: #f8fafc;
+            color: #475569;
+            font-weight: 800;
+        }
+        .mini-table td.shift-label-cell {
+            text-align: left;
+            font-weight: 800;
+            color: #0f172a;
+            background: #f8fafc;
+            min-width: 96px;
+        }
+        .mini-chip {
+            display: inline-block;
+            background: #dbeafe;
+            color: #1e40af;
+            border-radius: 5px;
+            padding: 2px 5px;
+            margin: 1px;
+            font-size: 10px;
+            font-weight: 700;
+        }
+        .mini-chip.alt {
+            background: #dcfce7;
+            color: #166534;
+        }
+        .mini-chip.warn {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .feature-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 14px;
+        }
+        .feat-pill {
+            font-size: 11.5px;
+            font-weight: 700;
+            padding: 5px 10px;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            color: #94a3b8;
+            background: #f8fafc;
+            text-decoration: line-through;
+        }
+        .feat-pill.active {
+            background: #dcfce7;
+            color: #166534;
+            border-color: #86efac;
+            text-decoration: none;
+        }
+
+        /* ACTION BUTTONS */
+        .action-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+            margin-top: 10px;
+        }
+        .btn-primary {
+            width: 100%;
+            border: none;
+            border-radius: 12px;
+            padding: 14px 16px;
+            font-size: 15px;
+            font-weight: 800;
+            color: #fff;
+            background: linear-gradient(135deg, #10b981, #059669);
+            cursor: pointer;
+            font-family: inherit;
+            box-shadow: 0 6px 16px rgba(16, 185, 129, 0.28);
+        }
+        .btn-primary:disabled { opacity: 0.65; cursor: wait; }
+        .btn-secondary {
+            flex: 1;
+            border: 1.5px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 13px;
+            font-weight: 700;
+            background: #fff;
+            color: var(--text);
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .btn-secondary:hover { background: #f8fafc; border-color: #cbd5e1; }
+        .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+        /* SUCCESS BOX */
+        .success-box {
+            display: none;
+            margin-top: 14px;
+            background: #f0fdf4;
+            border: 1.5px solid #86efac;
+            border-radius: 14px;
+            padding: 16px;
+            color: #166534;
+        }
+        .success-box a {
+            display: inline-block;
+            margin: 6px 6px 0 0;
+            padding: 8px 12px;
+            border-radius: 8px;
+            background: #166534;
+            color: #fff;
+            text-decoration: none;
+            font-size: 12.5px;
+            font-weight: 700;
+        }
+
+        /* LOGIN MODAL */
+        .modal-bg {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(4px);
+            z-index: 200;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .modal-card {
+            background: #fff;
+            width: 100%;
+            max-width: 380px;
+            border-radius: 20px;
+            padding: 26px 24px;
+            box-shadow: 0 24px 48px rgba(0,0,0,0.22);
+        }
+
+        /* TOAST */
+        #ob-toast {
+            display: none;
+            position: fixed;
+            bottom: 22px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #0f172a;
+            color: #fff;
+            padding: 12px 18px;
+            border-radius: 12px;
+            font-size: 13.5px;
+            font-weight: 700;
+            z-index: 300;
+            box-shadow: 0 10px 24px rgba(0,0,0,0.25);
+        }
+
+        /* PRINT SHEET */
+        #print-sheet { display: none; }
+        @media print {
+            body { background: #fff; }
+            .topbar, .layout, .modal-bg, #ob-toast { display: none !important; }
+            #print-sheet {
+                display: block !important;
+                padding: 24px;
+                font-size: 13px;
+                color: #0f172a;
+            }
+            #print-sheet h1 { margin: 0 0 6px; font-size: 22px; }
+            #print-sheet h2 { margin: 18px 0 8px; font-size: 15px; border-bottom: 1.5px solid #0f172a; padding-bottom: 4px; }
+            #print-sheet table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+            #print-sheet th, #print-sheet td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+        }
+    </style>
+</head>
+<body>
+    <header class="topbar">
+        <div>
+            <h1 class="topbar-title">✨ TurniCloud · Configuratore & Scheda Cliente</h1>
+            <p class="topbar-sub">Compila insieme al cliente, vedi l'anteprima dal vivo e attiva l'ambiente in 1 click</p>
+        </div>
+        <div class="topbar-actions">
+            <span id="ob-auth-pill" class="mode-pill">🧪 Modalità Prova / Demo</span>
+            <button type="button" id="ob-btn-open-login" class="top-btn">🔐 Accedi</button>
+            <a href="superadmin.html" class="top-btn">🛡️ SuperAdmin</a>
+            <a href="index.html" class="top-btn">🏠 Dashboard</a>
+        </div>
+    </header>
+
+    <main class="layout">
+        <!-- COLONNA SINISTRA: INTERVISTA GUIDATA -->
+        <section id="ob-form-col">
+            <!-- STEP 1 -->
+            <div class="card">
+                <div class="card-head">
+                    <h2 class="card-title"><span class="step-badge">1</span>Dati Cliente & Settore</h2>
+                </div>
+                <div class="grid-2" style="margin-bottom: 14px;">
+                    <div>
+                        <label class="field-label" for="ob-nome">Nome Attività / Azienda</label>
+                        <input id="ob-nome" class="input" type="text" placeholder="Es. Trattoria Da Mario / Officina Rossi">
+                    </div>
+                    <div>
+                        <label class="field-label" for="ob-referente">Referente / Titolare</label>
+                        <input id="ob-referente" class="input" type="text" placeholder="Nome e cognome">
+                    </div>
+                    <div>
+                        <label class="field-label" for="ob-contatto">Telefono o Email</label>
+                        <input id="ob-contatto" class="input" type="text" placeholder="Es. 333 1234567 o email@azienda.it">
+                    </div>
+                    <div>
+                        <label class="field-label" for="ob-num-staff">N. Dipendenti stimati</label>
+                        <input id="ob-num-staff" class="input" type="number" min="1" placeholder="Es. 12">
+                    </div>
+                </div>
+
+                <label class="field-label">Tipo di attività (precompila turni e reparti consigliati)</label>
+                <div id="ob-sector-grid" class="sector-grid"></div>
+            </div>
+
+            <!-- STEP 2 -->
+            <div class="card">
+                <div class="card-head">
+                    <h2 class="card-title"><span class="step-badge">2</span>Struttura Turni & Reparti</h2>
+                </div>
+                <p class="card-hint">Scegli quanti turni usa il cliente al giorno, poi rinominali liberamente.</p>
+
+                <label class="field-label">Numero rapido di turni / righe griglia</label>
+                <div id="ob-shift-count-pills" class="pill-row">
+                    <button type="button" class="choice-pill" data-shift-count="2">2 Turni</button>
+                    <button type="button" class="choice-pill" data-shift-count="3">3 Turni</button>
+                    <button type="button" class="choice-pill" data-shift-count="4">4 Turni</button>
+                    <button type="button" class="choice-pill" data-shift-count="5">5 Turni</button>
+                </div>
+
+                <label class="field-label">Turni / Righe della griglia</label>
+                <div id="ob-shifts-list"></div>
+                <button type="button" id="ob-add-shift" class="btn-soft" style="margin-bottom: 16px;">+ Aggiungi turno</button>
+
+                <label class="field-label">Reparti / Aree dell'azienda</label>
+                <div id="ob-reparti-list" class="chips-wrap"></div>
+                <div class="inline-add" style="margin-bottom: 16px;">
+                    <input id="ob-new-reparto" class="input" type="text" placeholder="Es. Linea A, Sala, Reception, Cassa...">
+                    <button type="button" id="ob-add-reparto" class="btn-soft" style="white-space: nowrap;">+ Aggiungi</button>
+                </div>
+
+                <div class="grid-2" style="margin-bottom: 12px;">
+                    <div>
+                        <label class="field-label" for="ob-schedule-style">Come funzionano i turni?</label>
+                        <select id="ob-schedule-style" class="select">
+                            <option value="variabili">Cambiano ogni settimana</option>
+                            <option value="rotazione">Rotazione fissa / a ciclo</option>
+                            <option value="misto">Misto fissi + a chiamata</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="field-label" for="ob-layout-cols">Layout Griglia PC</label>
+                        <select id="ob-layout-cols" class="select">
+                            <option value="2">2 colonne (più compatta)</option>
+                            <option value="1">1 colonna (più ampia, con orari)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <label class="mod-item" id="ob-time-tags-wrap" style="margin-top: 6px;">
+                    <div>
+                        <div class="mod-title">⏰ Orario personalizzato per persona (es. 10-15)</div>
+                        <div class="mod-desc">Utile quando dentro lo stesso turno le persone entrano a orari diversi</div>
+                    </div>
+                    <span class="switch">
+                        <input type="checkbox" id="ob-enable-time-tags">
+                        <span class="slider"></span>
+                    </span>
+                </label>
+            </div>
+
+            <!-- STEP 3 -->
+            <div class="card">
+                <div class="card-head">
+                    <h2 class="card-title"><span class="step-badge">3</span>Moduli & Funzionalità</h2>
+                    <span id="ob-mod-counter" style="font-size: 12px; font-weight: 800; color: #1d4ed8; background: #dbeafe; padding: 4px 10px; border-radius: 999px;">0 / 7 attivi</span>
+                </div>
+                <p class="card-hint">Attiva davanti al cliente solo ciò che gli serve davvero: l'anteprima si aggiorna in diretta.</p>
+                <div id="ob-modules-list" class="mod-list"></div>
+            </div>
+
+            <!-- STEP 4 -->
+            <div class="card">
+                <div class="card-head">
+                    <h2 class="card-title"><span class="step-badge">4</span>Prime Persone dello Staff (Opzionale)</h2>
+                </div>
+                <p class="card-hint">Inserisci 3-4 nomi reali durante la demo per fargli vedere subito la griglia viva.</p>
+                <div class="staff-add-grid">
+                    <input id="ob-staff-name" class="input" type="text" placeholder="Nome dipendente">
+                    <select id="ob-staff-reparto" class="select"></select>
+                    <select id="ob-staff-contratto" class="select">
+                        <option value="chiamata">A chiamata</option>
+                        <option value="fisso">Fisso</option>
+                    </select>
+                    <input id="ob-staff-pin" class="input" type="text" value="1234" placeholder="PIN">
+                    <button type="button" id="ob-add-staff" class="btn-soft" style="white-space: nowrap;">+ Aggiungi</button>
+                </div>
+                <div id="ob-staff-list"></div>
+            </div>
+
+            <!-- STEP 5 -->
+            <div class="card">
+                <div class="card-head">
+                    <h2 class="card-title"><span class="step-badge">5</span>Prova Gratuita & Appunti del Colloquio</h2>
+                </div>
+                <div class="grid-2" style="margin-bottom: 12px;">
+                    <div>
+                        <label class="field-label" for="ob-trial">Periodo di prova / Scadenza</label>
+                        <select id="ob-trial" class="select">
+                            <option value="30">30 giorni gratis</option>
+                            <option value="14">14 giorni gratis</option>
+                            <option value="none">Nessuna scadenza</option>
+                            <option value="custom">Data personalizzata</option>
+                        </select>
+                    </div>
+                    <div id="ob-custom-date-wrap" style="display: none;">
+                        <label class="field-label" for="ob-custom-date">Data scadenza</label>
+                        <input id="ob-custom-date" class="input" type="date">
+                    </div>
+                </div>
+                <label class="field-label" for="ob-notes">Appunti / Richieste particolari del cliente</label>
+                <textarea id="ob-notes" class="textarea" placeholder="Es. Ha 2 reparti separati, vuole tablet al muro per timbrare, usa il report Excel per il consulente..."></textarea>
+            </div>
+        </section>
+
+        <!-- COLONNA DESTRA: ANTEPRIMA LIVE & AZIONI -->
+        <aside class="preview-sticky">
+            <div class="card" id="ob-preview-panel">
+                <div class="preview-header">
+                    <div class="preview-company" id="pv-company-name">Nuova Attività</div>
+                    <div class="preview-meta" id="pv-company-meta">Seleziona un settore per vedere l'anteprima</div>
+                </div>
+
+                <label class="field-label">Anteprima Live della Griglia Turni</label>
+                <div class="mini-table-wrap">
+                    <table class="mini-table" id="pv-grid-table"></table>
+                </div>
+
+                <label class="field-label">Strumenti Gestionale PC Attivi</label>
+                <div id="pv-pc-features" class="feature-pills"></div>
+
+                <label class="field-label">Tab App Mobile Dipendenti</label>
+                <div id="pv-mobile-tabs" class="feature-pills"></div>
+
+                <div class="action-stack">
+                    <button type="button" id="ob-btn-create" class="btn-primary">🚀 Crea Ambiente Reale su TurniCloud</button>
+                    <div class="btn-row">
+                        <button type="button" id="ob-btn-copy" class="btn-secondary">📋 Copia Scheda Colloquio</button>
+                        <button type="button" id="ob-btn-print" class="btn-secondary">🖨️ Stampa / PDF Scheda</button>
+                    </div>
+                    <button type="button" id="ob-btn-reset" class="btn-secondary" style="color: #64748b;">↺ Reset Modulo</button>
+                </div>
+
+                <div id="ob-success-box" class="success-box">
+                    <div style="font-size: 15px; font-weight: 800; margin-bottom: 4px;">🎉 Ambiente creato con successo!</div>
+                    <div id="ob-success-details" style="font-size: 12.5px; margin-bottom: 8px;"></div>
+                    <div id="ob-success-links"></div>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- MODALE LOGIN INLINE -->
+    <div id="ob-login-modal" class="modal-bg">
+        <div class="modal-card">
+            <h2 style="margin: 0 0 6px; font-size: 20px;">🔐 Accedi per creare l'azienda</h2>
+            <p style="margin: 0 0 16px; font-size: 13px; color: #64748b;">I dati che hai compilato restano tutti salvati e pronti all'invio.</p>
+            <input id="ob-login-email" class="input" type="email" placeholder="Email account" style="margin-bottom: 10px;">
+            <input id="ob-login-pass" class="input" type="password" placeholder="Password" style="margin-bottom: 12px;">
+            <div id="ob-login-err" style="display: none; color: #dc2626; font-size: 12.5px; font-weight: 700; margin-bottom: 10px;"></div>
+            <button type="button" id="ob-login-submit" class="btn-primary" style="background: #2563eb; box-shadow: none; margin-bottom: 8px;">Accedi</button>
+            <button type="button" id="ob-login-cancel" class="btn-secondary" style="width: 100%;">Continua in modalità prova</button>
+        </div>
+    </div>
+
+    <!-- SCHEDA STAMPABILE -->
+    <div id="print-sheet"></div>
+
+    <div id="ob-toast"></div>
+
+    <script type="module" src="js/config.js?v=10"></script>
+    <script src="onboarding.js?v=1"></script>
+</body>
+</html>

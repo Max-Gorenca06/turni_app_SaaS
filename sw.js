@@ -1,4 +1,4 @@
-const CACHE_NAME = 'turni-boschetto-v34';
+const CACHE_NAME = 'turni-boschetto-v35';
 const urlsToCache = [
   './',
   './index.html',
@@ -10,6 +10,8 @@ const urlsToCache = [
   './richiesta_assenze.html',
   './app_dipendente.html',
   './app_dipendente.js',
+  './onboarding.html',
+  './onboarding.js',
   './js/config.js',
   './vendor/supabase.min.js'
 ];
