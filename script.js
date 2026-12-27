@@ -1596,6 +1596,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 .eq('data_lunedi', elements.startDatePicker.value);
             if (error) throw error;
 
+            // Reset automatico delle conferme di lettura quando vengono ripubblicati i turni
+            const { error: resetConfErr } = await window.supabaseClient
+                .from('conferme_turni')
+                .delete()
+                .eq('azienda_id', currentAziendaId)
+                .eq('data_lunedi', elements.startDatePicker.value);
+            if (resetConfErr) {
+                console.warn('Avviso reset conferme:', resetConfErr);
+            }
+
             currentWeekPublished = true;
             hasUnpublishedChanges = false;
             updatePublishBtnHighlight();
