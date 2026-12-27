@@ -1331,6 +1331,12 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }, 500);
 
+    function isTimeTagsEnabled() {
+        return (window.currentConfig && window.currentConfig.enableTimeTags !== undefined)
+            ? Boolean(window.currentConfig.enableTimeTags)
+            : true;
+    }
+
     function aggiornaTestoPill(el) {
         const name = el.dataset.name;
         const timeTag = el.dataset.timeTag || '';
@@ -1340,7 +1346,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (datiStaff && datiStaff.is_fisso) {
             textToShow += " 🔒";
         }
-        if (timeTag) {
+        if (timeTag && isTimeTagsEnabled()) {
             textToShow += ` (${timeTag})`;
         }
         el.textContent = textToShow;
@@ -1349,6 +1355,7 @@ document.addEventListener('DOMContentLoaded', () => {
     
     function openTagModalForElement(el, personName) {
         if (!isLoggedIn || window.isHistoricalMode) return;
+        if (!isTimeTagsEnabled()) return;
         currentEditingTagElement = el;
         
         const tagModal = document.getElementById('tag-modal');
@@ -1379,9 +1386,41 @@ document.addEventListener('DOMContentLoaded', () => {
 
         aggiornaTestoPill(el);
 
+        let clickTimer = null;
         el.addEventListener('click', (e) => {
+            if (!isLoggedIn || window.isHistoricalMode) return;
             e.stopPropagation();
-            openTagModalForElement(el, person.name);
+            if (isTimeTagsEnabled()) {
+                openTagModalForElement(el, el.dataset.name);
+                return;
+            }
+            if (clickTimer) {
+                clearTimeout(clickTimer);
+                clickTimer = null;
+                if (confirm(`Vuoi davvero rimuovere ${el.dataset.name}?`)) {
+                    const parent = el.parentElement;
+                    el.remove();
+                    if (parent) updateCellCounter(parent);
+                    saveState().then(() => {
+                        updateAllSidebarCounts();
+                        if (typeof renderMobileView === 'function') renderMobileView();
+                    });
+                }
+            } else {
+                clickTimer = setTimeout(() => {
+                    clickTimer = null;
+                    const giaInDubbio = el.classList.contains('in-dubbio');
+                    if (giaInDubbio) {
+                        el.classList.remove('in-dubbio');
+                        showToast(`Turno confermato per ${el.dataset.name}`);
+                    } else {
+                        el.classList.add('in-dubbio');
+                        showToast(`${el.dataset.name} messo in dubbio (?)`);
+                    }
+                    saveState();
+                    if (typeof renderMobileView === 'function') renderMobileView();
+                }, 250);
+            }
         });
         
         el.addEventListener('dragstart', e => {
@@ -1533,8 +1572,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const nuovoElemento = createPlacedElement({ name });
         cellDiv.appendChild(nuovoElemento);
         
-        const shouldEnableTime = (window.currentConfig && window.currentConfig.enableTimeTags !== undefined) ? window.currentConfig.enableTimeTags : true;
-        if (shouldEnableTime) {
+        if (isTimeTagsEnabled()) {
             setTimeout(() => openTagModalForElement(nuovoElemento, name), 50);
         }
 
