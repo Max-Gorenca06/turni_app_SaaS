@@ -475,12 +475,21 @@ document.addEventListener('DOMContentLoaded', () => {
         const colSelect = document.getElementById('wiz-col-mode');
         const enableTimeCb = document.getElementById('wiz-enable-time');
 
+        if (dangerCard) dangerCard.style.display = 'none';
+
         if (currentAziendaId) {
             if (titleEl) titleEl.textContent = '⚙️ Configura Attività';
             if (subtitleEl) subtitleEl.textContent = 'Modifica turni, reparti, tag orari e moduli attivi per questa attività.';
             if (saveBottomBtn) saveBottomBtn.textContent = '💾 Salva Modifiche';
             if (saveTopBtn) saveTopBtn.textContent = '💾 Salva Modifiche';
-            if (dangerCard) dangerCard.style.display = 'block';
+            if (dangerCard) {
+                try {
+                    const { data: isSa } = await window.supabaseClient.rpc('is_superadmin');
+                    dangerCard.style.display = (isSa === true) ? 'block' : 'none';
+                } catch (_) {
+                    dangerCard.style.display = 'none';
+                }
+            }
 
             await loadConfig();
             const { data: azData } = await window.supabaseClient
@@ -2557,13 +2566,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (deleteAzPwdInput) deleteAzPwdInput.value = '';
             if (deleteAzErrEl) deleteAzErrEl.textContent = '';
             if (labelEl) {
-                labelEl.textContent = 'Inserisci la password del tuo account per confermare:';
-                try {
-                    const { data: isSa } = await window.supabaseClient.rpc('is_superadmin');
-                    if (isSa === true) {
-                        labelEl.textContent = 'Inserisci la password SuperAdmin per confermare:';
-                    }
-                } catch (_) {}
+                labelEl.textContent = 'Inserisci la password SuperAdmin per confermare:';
             }
             if (deleteAzModal) deleteAzModal.style.display = 'flex';
             setTimeout(() => deleteAzPwdInput?.focus(), 50);
@@ -2593,8 +2596,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     password
                 });
                 if (authErr) {
-                    if (deleteAzErrEl) deleteAzErrEl.textContent = 'Password errata.';
+                    if (deleteAzErrEl) deleteAzErrEl.textContent = 'Password SuperAdmin errata.';
                     deleteAzPwdInput?.focus();
+                    return;
+                }
+                const { data: isSa, error: saErr } = await window.supabaseClient.rpc('is_superadmin');
+                if (saErr || isSa !== true) {
+                    if (deleteAzErrEl) deleteAzErrEl.textContent = 'Accesso negato: solo il SuperAdmin può eliminare un\'azienda.';
                     return;
                 }
                 let { error } = await window.supabaseClient.rpc('delete_azienda_cascade', { p_azienda_id: currentAziendaId });
@@ -2899,7 +2907,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    initSiteLastModified('./script.js?v=17');
+    initSiteLastModified('./script.js?v=18');
     init();
 });
 
