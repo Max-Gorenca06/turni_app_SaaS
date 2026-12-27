@@ -69,6 +69,48 @@ document.addEventListener('DOMContentLoaded', () => {
     let isAdmin = false; 
     let currentWeekPublished = false;
     let hasUnpublishedChanges = false;
+    let lastPublishedGridSnapshot = null;
+
+    function buildEmployeeShiftSignatures(gridData) {
+        const map = new Map();
+        for (const [key, people] of Object.entries(gridData || {})) {
+            if (key.startsWith('_metadata') || !Array.isArray(people)) continue;
+            const keyNorm = key.toLowerCase();
+            people.forEach(p => {
+                if (!p || !p.name) return;
+                const displayName = String(p.name).trim();
+                if (!displayName) return;
+                const nameKey = displayName.toLowerCase();
+                if (!map.has(nameKey)) {
+                    map.set(nameKey, { displayName, shifts: [] });
+                }
+                map.get(nameKey).shifts.push(`${keyNorm}|${Boolean(p.inDubbio)}|${String(p.timeTag || '').trim()}`);
+            });
+        }
+        const sigs = new Map();
+        map.forEach((val, nameKey) => {
+            sigs.set(nameKey, {
+                displayName: val.displayName,
+                signature: val.shifts.slice().sort().join(';;')
+            });
+        });
+        return sigs;
+    }
+
+    function computeChangedEmployees(oldGrid, newGrid) {
+        const oldSigs = buildEmployeeShiftSignatures(oldGrid);
+        const newSigs = buildEmployeeShiftSignatures(newGrid);
+        const allKeys = new Set([...oldSigs.keys(), ...newSigs.keys()]);
+        const changed = [];
+        allKeys.forEach(k => {
+            const oldEntry = oldSigs.get(k);
+            const newEntry = newSigs.get(k);
+            if ((oldEntry ? oldEntry.signature : '') !== (newEntry ? newEntry.signature : '')) {
+                changed.push((newEntry && newEntry.displayName) || (oldEntry && oldEntry.displayName));
+            }
+        });
+        return changed.filter(Boolean).sort((a, b) => a.localeCompare(b, 'it'));
+    }
 
     function updatePublishBtnHighlight() {
         const btn = document.getElementById('publishBtn');
@@ -845,6 +887,9 @@ document.addEventListener('DOMContentLoaded', () => {
         await caricaAssenzeGlobali();
         currentWeekPublished = Boolean(data && data.pubblicato);
         hasUnpublishedChanges = false;
+        lastPublishedGridSnapshot = (data && data.pubblicato && data.dati_griglia)
+            ? JSON.parse(JSON.stringify(data.dati_griglia))
+            : null;
         updatePublishBtnHighlight();
         elements.saveStatus.textContent = orarioDisplay;
         updateAllSidebarCounts();
@@ -1586,25 +1631,20 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- PUBBLICAZIONE SETTIMANA CORRENTE ---
     async function pubblicaSettimanaCorrente({ silent = false } = {}) {
         if (!currentAziendaId || !elements.startDatePicker.value) return false;
+        const weekDate = elements.startDatePicker.value;
         try {
+            const wasPublished = currentWeekPublished;
+            const prevSnapshot = lastPublishedGridSnapshot;
+
             if (!currentWeekPublished || hasUnpublishedChanges) {
                 await saveState();
             }
 
+            const newGrid = getGridData();
             const { error } = await window.supabaseClient.from('griglie_turni').update({ pubblicato: true })
                 .eq('azienda_id', currentAziendaId)
-                .eq('data_lunedi', elements.startDatePicker.value);
+                .eq('data_lunedi', weekDate);
             if (error) throw error;
-
-            // Reset automatico delle conferme di lettura quando vengono ripubblicati i turni
-            const { error: resetConfErr } = await window.supabaseClient
-                .from('conferme_turni')
-                .delete()
-                .eq('azienda_id', currentAziendaId)
-                .eq('data_lunedi', elements.startDatePicker.value);
-            if (resetConfErr) {
-                console.warn('Avviso reset conferme:', resetConfErr);
-            }
 
             currentWeekPublished = true;
             hasUnpublishedChanges = false;
@@ -1616,20 +1656,77 @@ document.addEventListener('DOMContentLoaded', () => {
                 statusText.style.color = "#28a745";
             }
 
-            // Invia notifica in-app + Web Push a tutti i dipendenti dell'azienda
-            if (window.TurniNotifications && window.TurniNotifications.notifyEmployees) {
-                const settimanaStr = new Date(elements.startDatePicker.value).toLocaleDateString('it-IT');
-                window.TurniNotifications.notifyEmployees({
-                    aziendaId: currentAziendaId,
-                    destinatario: 'TUTTI',
-                    titolo: '📅 Nuovi Turni Pubblicati!',
-                    messaggio: `Sono online i turni della settimana del ${settimanaStr}. Apri l'app per consultarli.`,
-                    tipo: 'turni'
-                });
-            }
+            const settimanaStr = new Date(weekDate).toLocaleDateString('it-IT');
 
-            if (!silent) {
-                alert("Turni pubblicati e notifica inviata ai dipendenti!");
+            if (!wasPublished || !prevSnapshot) {
+                // Prima pubblicazione della settimana: reset completo conferme e notifica a TUTTI
+                const { error: resetConfErr } = await window.supabaseClient
+                    .from('conferme_turni')
+                    .delete()
+                    .eq('azienda_id', currentAziendaId)
+                    .eq('data_lunedi', weekDate);
+                if (resetConfErr) console.warn('Avviso reset conferme:', resetConfErr);
+
+                if (window.TurniNotifications && window.TurniNotifications.notifyEmployees) {
+                    window.TurniNotifications.notifyEmployees({
+                        aziendaId: currentAziendaId,
+                        destinatario: 'TUTTI',
+                        titolo: '📅 Nuovi Turni Pubblicati!',
+                        messaggio: `Sono online i turni della settimana del ${settimanaStr}. Apri l'app per consultarli.`,
+                        tipo: 'turni'
+                    });
+                }
+
+                lastPublishedGridSnapshot = JSON.parse(JSON.stringify(newGrid));
+                if (!silent) {
+                    alert("Turni pubblicati e notifica inviata ai dipendenti!");
+                }
+            } else {
+                // Ripubblicazione stessa settimana: reset e notifica SELETTIVA solo a chi cambia turno
+                const changedNames = computeChangedEmployees(prevSnapshot, newGrid);
+                lastPublishedGridSnapshot = JSON.parse(JSON.stringify(newGrid));
+
+                if (changedNames.length === 0) {
+                    if (!silent) {
+                        alert("Nessuna modifica rilevata rispetto ai turni già pubblicati.");
+                    }
+                    return true;
+                }
+
+                const changedSet = new Set(changedNames.map(n => n.toLowerCase()));
+                const { data: existingConfs } = await window.supabaseClient
+                    .from('conferme_turni')
+                    .select('id, nome_dipendente')
+                    .eq('azienda_id', currentAziendaId)
+                    .eq('data_lunedi', weekDate);
+                const idsToDelete = (existingConfs || [])
+                    .filter(c => c && c.nome_dipendente && changedSet.has(String(c.nome_dipendente).trim().toLowerCase()))
+                    .map(c => c.id);
+                if (idsToDelete.length > 0) {
+                    const { error: resetSelErr } = await window.supabaseClient
+                        .from('conferme_turni')
+                        .delete()
+                        .in('id', idsToDelete);
+                    if (resetSelErr) console.warn('Avviso reset selettivo conferme:', resetSelErr);
+                }
+
+                if (window.TurniNotifications && window.TurniNotifications.notifyEmployees) {
+                    await Promise.allSettled(
+                        changedNames.map(nome =>
+                            window.TurniNotifications.notifyEmployees({
+                                aziendaId: currentAziendaId,
+                                destinatario: nome,
+                                titolo: '🔄 Turni Aggiornati!',
+                                messaggio: `Un tuo turno della settimana del ${settimanaStr} è stato modificato. Apri l'app per vederlo e riconfermare.`,
+                                tipo: 'turni'
+                            })
+                        )
+                    );
+                }
+
+                if (!silent) {
+                    alert(`Turni aggiornati! Notifica e riconferma richieste solo a: ${changedNames.join(', ')}`);
+                }
             }
             return true;
         } catch(e) {

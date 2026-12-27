@@ -143,27 +143,85 @@ export async function caricaTimbratureDashboard(currentAziendaId) {
     }
 }
 
+const FIXED_IT_HOLIDAYS = new Set([
+    '01-01', '01-06', '04-25', '05-01', '06-02',
+    '08-15', '11-01', '12-08', '12-25', '12-26'
+]);
+
+function isHolidayOrSunday(d) {
+    if (d.getDay() === 0) return true;
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return FIXED_IT_HOLIDAYS.has(`${mm}-${dd}`);
+}
+
+function splitShiftMinutes(startDate, endDate) {
+    let totalMin = 0;
+    let festiveMin = 0;
+    let nightMin = 0;
+    const cursor = new Date(startDate.getTime());
+    cursor.setSeconds(0, 0);
+    const endMs = endDate.getTime();
+    while (cursor.getTime() < endMs) {
+        const nextMs = Math.min(cursor.getTime() + 60000, endMs);
+        const stepMin = (nextMs - cursor.getTime()) / 60000;
+        totalMin += stepMin;
+        const h = cursor.getHours();
+        if (isHolidayOrSunday(cursor)) festiveMin += stepMin;
+        if (h >= 22 || h < 6) nightMin += stepMin;
+        cursor.setTime(nextMs);
+    }
+    return {
+        totalHrs: totalMin / 60,
+        festiveHrs: festiveMin / 60,
+        nightHrs: nightMin / 60
+    };
+}
+
+function csvCell(val) {
+    const str = String(val ?? '');
+    if (/[;"\r\n]/.test(str)) {
+        return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+}
+
+function fmtItNum(n) {
+    return (Number(n) || 0).toFixed(2).replace('.', ',');
+}
+
 export async function generaReportTimbrature(currentAziendaId) {
     const supabaseClient = getSupabaseClient();
     const monthEl = document.getElementById('report-month');
     const monthStr = monthEl ? monthEl.value : '';
     if (!monthStr || !currentAziendaId || !supabaseClient) return;
 
-    const [year, month] = monthStr.split('-');
+    const btn = document.getElementById('btn-generate-report');
+    const originalBtnText = btn ? btn.textContent : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Generazione...';
+    }
+
+    const [year, month] = monthStr.split('-').map(Number);
     const startDate = new Date(year, month - 1, 1).toISOString();
     const endDate = new Date(year, month, 1).toISOString();
 
-    alert("Generazione report in corso per " + monthStr + "... Attendere.");
-
     try {
         await autoCloseStaleShifts();
-        const { data, error } = await supabaseClient
-            .from('timbrature')
-            .select('*')
-            .eq('azienda_id', currentAziendaId)
-            .gte('ingresso', startDate)
-            .lt('ingresso', endDate)
-            .order('nome_dipendente');
+        const [{ data, error }, { data: staffData }] = await Promise.all([
+            supabaseClient
+                .from('timbrature')
+                .select('*')
+                .eq('azienda_id', currentAziendaId)
+                .gte('ingresso', startDate)
+                .lt('ingresso', endDate)
+                .order('ingresso', { ascending: true }),
+            supabaseClient
+                .from('staff')
+                .select('*')
+                .eq('azienda_id', currentAziendaId)
+        ]);
 
         if (error) throw error;
         if (!data || data.length === 0) {
@@ -171,62 +229,149 @@ export async function generaReportTimbrature(currentAziendaId) {
             return;
         }
 
-        const { data: staffData } = await supabaseClient
-            .from('staff')
-            .select('*')
-            .eq('azienda_id', currentAziendaId);
-
         const staffMap = {};
         if (staffData) {
-            staffData.forEach(s => { staffMap[s.name] = s; });
+            staffData.forEach(s => {
+                if (s && s.name) staffMap[String(s.name).trim().toLowerCase()] = s;
+            });
         }
 
         const report = {};
+        const detailRows = [];
+
         data.forEach(t => {
-            if (!t.uscita) return;
-            if (!report[t.nome_dipendente]) report[t.nome_dipendente] = { ore: 0, costo: 0, autoClosed: 0 };
-
+            const nome = String(t.nome_dipendente || 'Sconosciuto').trim();
+            const key = nome.toLowerCase();
             const dIng = new Date(t.ingresso);
-            const dUsc = new Date(t.uscita);
-            const diffHrs = (dUsc - dIng) / (1000 * 60 * 60);
-            report[t.nome_dipendente].ore += diffHrs;
-            if (t.chiusa_automaticamente) report[t.nome_dipendente].autoClosed += 1;
-        });
+            const dateIso = `${dIng.getFullYear()}-${String(dIng.getMonth() + 1).padStart(2, '0')}-${String(dIng.getDate()).padStart(2, '0')}`;
+            const dateIt = dIng.toLocaleDateString('it-IT');
+            const ingTime = dIng.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
 
-        let csvContent = "Dipendente,Ore Totali,Uscite Auto-Chiuse,Costo Orario (€),Costo Totale Stimato (€)\n";
-        let totalCostoAzienda = 0;
-
-        for (const nome in report) {
-            const ore = report[nome].ore;
-            const autoClosed = report[nome].autoClosed || 0;
-            let costoOrario = 0;
-
-            if (staffMap[nome] && staffMap[nome].paga_oraria) {
-                costoOrario = parseFloat(staffMap[nome].paga_oraria) || 0;
-            } else if (staffMap[nome] && staffMap[nome].costo_orario) {
-                costoOrario = parseFloat(staffMap[nome].costo_orario) || 0;
-            } else if (staffMap[nome] && staffMap[nome].costo) {
-                costoOrario = parseFloat(staffMap[nome].costo) || 0;
+            if (!t.uscita) {
+                detailRows.push([dateIt, nome, ingTime, '-', '0,00', 'In corso'].map(csvCell).join(';'));
+                return;
             }
 
-            const costoTot = ore * costoOrario;
-            totalCostoAzienda += costoTot;
+            const dUsc = new Date(t.uscita);
+            const uscTime = dUsc.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+            const split = splitShiftMinutes(dIng, dUsc);
+            const note = t.chiusa_automaticamente ? 'Chiusura automatica' : '';
 
-            csvContent += `${nome},${ore.toFixed(2)},${autoClosed},${costoOrario.toFixed(2)},${costoTot.toFixed(2)}\n`;
-        }
+            detailRows.push([dateIt, nome, ingTime, uscTime, fmtItNum(split.totalHrs), note].map(csvCell).join(';'));
 
-        csvContent += `\nTOTALE AZIENDA,,,,€${totalCostoAzienda.toFixed(2)}\n`;
+            if (!report[key]) {
+                report[key] = {
+                    nome,
+                    days: new Set(),
+                    turni: 0,
+                    oreTotali: 0,
+                    oreFestive: 0,
+                    oreNotturne: 0,
+                    autoClosed: 0
+                };
+            }
 
+            report[key].days.add(dateIso);
+            report[key].turni += 1;
+            report[key].oreTotali += split.totalHrs;
+            report[key].oreFestive += split.festiveHrs;
+            report[key].oreNotturne += split.nightHrs;
+            if (t.chiusa_automaticamente) report[key].autoClosed += 1;
+        });
+
+        const lines = [];
+        lines.push(`RIEPILOGO MENSILE PRESENZE (${monthStr})`);
+        lines.push([
+            'Dipendente',
+            'Reparto',
+            'Contratto',
+            'Giorni Lavorati',
+            'Turni',
+            'Ore Ordinarie',
+            'Ore Festive/Dom',
+            'Ore Notturne (22-06)',
+            'Ore Totali',
+            'Auto-Chiuse',
+            'Paga Oraria (€)',
+            'Costo Stimato (€)'
+        ].map(csvCell).join(';'));
+
+        let totalOre = 0;
+        let totalFestive = 0;
+        let totalNotturne = 0;
+        let totalOrdinarie = 0;
+        let totalAuto = 0;
+        let totalCostoAzienda = 0;
+
+        Object.values(report)
+            .sort((a, b) => a.nome.localeCompare(b.nome, 'it'))
+            .forEach(r => {
+                const st = staffMap[r.nome.toLowerCase()] || {};
+                const reparto = st.reparto || '-';
+                const contratto = st.is_fisso ? 'Fisso' : 'A chiamata';
+                const pagaOraria = parseFloat(st.paga_oraria ?? st.costo_orario ?? st.costo) || 0;
+                const oreOrdinarie = Math.max(0, r.oreTotali - r.oreFestive);
+                const costoTot = r.oreTotali * pagaOraria;
+
+                totalOre += r.oreTotali;
+                totalFestive += r.oreFestive;
+                totalNotturne += r.oreNotturne;
+                totalOrdinarie += oreOrdinarie;
+                totalAuto += r.autoClosed;
+                totalCostoAzienda += costoTot;
+
+                lines.push([
+                    r.nome,
+                    reparto,
+                    contratto,
+                    r.days.size,
+                    r.turni,
+                    fmtItNum(oreOrdinarie),
+                    fmtItNum(r.oreFestive),
+                    fmtItNum(r.oreNotturne),
+                    fmtItNum(r.oreTotali),
+                    r.autoClosed,
+                    fmtItNum(pagaOraria),
+                    fmtItNum(costoTot)
+                ].map(csvCell).join(';'));
+            });
+
+        lines.push([
+            'TOTALE AZIENDA',
+            '',
+            '',
+            '',
+            '',
+            fmtItNum(totalOrdinarie),
+            fmtItNum(totalFestive),
+            fmtItNum(totalNotturne),
+            fmtItNum(totalOre),
+            totalAuto,
+            '',
+            fmtItNum(totalCostoAzienda)
+        ].map(csvCell).join(';'));
+
+        lines.push('');
+        lines.push(`DETTAGLIO GIORNALIERO TIMBRATURE (${monthStr})`);
+        lines.push(['Data', 'Dipendente', 'Ingresso', 'Uscita', 'Ore', 'Note'].map(csvCell).join(';'));
+        detailRows.forEach(r => lines.push(r));
+
+        const csvContent = '\uFEFF' + lines.join('\r\n');
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `Report_Presenze_${monthStr}.csv`;
+        a.download = `Report_Consulente_${monthStr}.csv`;
         a.click();
         URL.revokeObjectURL(url);
     } catch (e) {
         console.error(e);
         alert("Errore generazione report: " + e.message);
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = originalBtnText || 'Genera Report Excel';
+        }
     }
 }
 

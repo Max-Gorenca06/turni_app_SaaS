@@ -1,4 +1,4 @@
-const CACHE_NAME = 'turni-boschetto-v33';
+const CACHE_NAME = 'turni-boschetto-v34';
 const urlsToCache = [
   './',
   './index.html',
@@ -10,7 +10,8 @@ const urlsToCache = [
   './richiesta_assenze.html',
   './app_dipendente.html',
   './app_dipendente.js',
-  './js/config.js'
+  './js/config.js',
+  './vendor/supabase.min.js'
 ];
 
 // Installazione: salva i file e FORZA l'attivazione immediata

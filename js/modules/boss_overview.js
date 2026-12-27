@@ -5,6 +5,89 @@ let activeAziendaId = null;
 let activeWeekDate = null;
 let missingNamesCache = [];
 let toastCallback = null;
+let pendingDubbioCtx = null;
+
+function closeBossDubbioModal() {
+    const modal = document.getElementById('boss-dubbio-modal');
+    if (modal) modal.style.display = 'none';
+    pendingDubbioCtx = null;
+}
+
+async function resolveBossDubbio(action) {
+    const supabaseClient = getSupabaseClient();
+    if (!supabaseClient || !pendingDubbioCtx) return;
+    const { aziendaId, grid, cellId, name, shiftLabel, dayLabel } = pendingDubbioCtx;
+    const confirmBtn = document.getElementById('dubbio-confirm-btn');
+    const removeBtn = document.getElementById('dubbio-remove-btn');
+    if (confirmBtn) confirmBtn.disabled = true;
+    if (removeBtn) removeBtn.disabled = true;
+
+    try {
+        const updatedGrid = JSON.parse(JSON.stringify(grid.dati_griglia || {}));
+        const targetKey = Object.keys(updatedGrid).find(k => k.toLowerCase() === cellId.toLowerCase()) || cellId;
+        const arr = Array.isArray(updatedGrid[targetKey]) ? updatedGrid[targetKey] : [];
+        const nameLower = name.trim().toLowerCase();
+
+        if (action === 'confirm') {
+            updatedGrid[targetKey] = arr.map(p => (
+                p && String(p.name || '').trim().toLowerCase() === nameLower
+                    ? Object.assign({}, p, { inDubbio: false })
+                    : p
+            ));
+        } else {
+            const filtered = arr.filter(p => !(p && String(p.name || '').trim().toLowerCase() === nameLower));
+            if (filtered.length > 0) updatedGrid[targetKey] = filtered;
+            else delete updatedGrid[targetKey];
+        }
+
+        const { error: updErr } = await supabaseClient
+            .from('griglie_turni')
+            .update({ dati_griglia: updatedGrid, updated_at: new Date().toISOString() })
+            .eq('azienda_id', aziendaId)
+            .eq('data_lunedi', grid.data_lunedi);
+        if (updErr) throw updErr;
+
+        // Reset conferma SOLO per questo dipendente
+        const { data: existingConfs } = await supabaseClient
+            .from('conferme_turni')
+            .select('id, nome_dipendente')
+            .eq('azienda_id', aziendaId)
+            .eq('data_lunedi', grid.data_lunedi);
+        const idsToDelete = (existingConfs || [])
+            .filter(c => c && c.nome_dipendente && String(c.nome_dipendente).trim().toLowerCase() === nameLower)
+            .map(c => c.id);
+        if (idsToDelete.length > 0) {
+            await supabaseClient.from('conferme_turni').delete().in('id', idsToDelete);
+        }
+
+        if (window.TurniNotifications && window.TurniNotifications.notifyEmployees) {
+            const title = action === 'confirm' ? '✅ Turno Confermato!' : '❌ Turno Annullato';
+            const msg = action === 'confirm'
+                ? `Il tuo turno di ${shiftLabel} (${dayLabel}) è stato confermato!`
+                : `Il tuo turno in dubbio di ${shiftLabel} (${dayLabel}) è stato rimosso.`;
+            await window.TurniNotifications.notifyEmployees({
+                aziendaId,
+                destinatario: name,
+                titolo: title,
+                messaggio: msg,
+                tipo: 'turni'
+            });
+        }
+
+        closeBossDubbioModal();
+        notify(
+            action === 'confirm' ? '✅ Turno confermato' : '❌ Rimosso dal turno',
+            `${name} avvisato per ${shiftLabel} (${dayLabel}).`
+        );
+        renderBossAppViews(aziendaId);
+    } catch (err) {
+        console.error('Errore gestione in dubbio:', err);
+        notify('Errore', err.message || 'Impossibile aggiornare il turno.');
+    } finally {
+        if (confirmBtn) confirmBtn.disabled = false;
+        if (removeBtn) removeBtn.disabled = false;
+    }
+}
 
 function esc(str) {
     return String(str ?? '')
@@ -144,6 +227,38 @@ export async function renderBossAppViews(aziendaId, options = {}) {
                 ? missingList.map(name => `<span style="display:inline-flex; align-items:center; gap:4px; background:#fef3c7; color:#92400e; border:1px solid #fde68a; border-radius:999px; padding:5px 11px; font-size:12.5px; font-weight:600;">⏳ ${esc(name)}</span>`).join('')
                 : (totalAssigned > 0 ? '<div style="font-size:13.5px; color:#166534; font-weight:700;">🎉 Tutti hanno confermato i turni!</div>' : '<div style="font-size:13px; color:#64748b;">Nessun dipendente assegnato in questa settimana.</div>');
 
+            const dubbioEntries = [];
+            if (selectedGrid && selectedGrid.dati_griglia) {
+                for (const [key, arr] of Object.entries(selectedGrid.dati_griglia)) {
+                    if (key.startsWith('_metadata') || !Array.isArray(arr)) continue;
+                    const parts = key.split('-');
+                    const dayRaw = parts[0] || '';
+                    const dayLabel = dayRaw ? dayRaw.charAt(0).toUpperCase() + dayRaw.slice(1) : '';
+                    const shiftRaw = parts.slice(1).join(' ').replace(/_/g, ' ');
+                    const shiftLabel = shiftRaw ? shiftRaw.charAt(0).toUpperCase() + shiftRaw.slice(1) : key;
+                    arr.forEach(p => {
+                        if (p && p.name && p.name.trim() && p.inDubbio) {
+                            dubbioEntries.push({
+                                cellId: key,
+                                name: p.name.trim(),
+                                dayLabel,
+                                shiftLabel
+                            });
+                        }
+                    });
+                }
+            }
+
+            const dubbioCardHtml = dubbioEntries.length > 0
+                ? `<div style="background:white; border:1px solid #fde68a; border-radius:18px; padding:16px; margin-top:16px;">
+                    <div style="font-size:12px; font-weight:700; color:#b45309; text-transform:uppercase; margin-bottom:10px;">❓ Turni in dubbio (${dubbioEntries.length})</div>
+                    <div style="display:flex; flex-wrap:wrap; gap:7px;">
+                        ${dubbioEntries.map(d => `<button type="button" class="boss-app-dubbio-btn" data-cell-id="${esc(d.cellId)}" data-name="${esc(d.name)}" data-day-label="${esc(d.dayLabel)}" data-shift-label="${esc(d.shiftLabel)}" style="display:inline-flex; align-items:center; gap:5px; background:#fef3c7; color:#92400e; border:1.5px dashed #f59e0b; border-radius:999px; padding:6px 12px; font-size:12.5px; font-weight:700; cursor:pointer;">❓ ${esc(d.name)} · ${esc(d.dayLabel.slice(0, 3))} ${esc(d.shiftLabel)} ▾</button>`).join('')}
+                    </div>
+                    <div style="font-size:11.5px; color:#92400e; margin-top:8px;">Tocca un turno per confermarlo o toglierlo con 1 tap.</div>
+                </div>`
+                : '';
+
             confermeEl.innerHTML = `
                 ${weekOptionsHtml ? `<select id="boss-app-week-select" class="login-input" style="margin-bottom:14px; background:white;">${weekOptionsHtml}</select>` : ''}
 
@@ -171,7 +286,37 @@ export async function renderBossAppViews(aziendaId, options = {}) {
                     <div style="font-size:12px; font-weight:700; color:#15803d; text-transform:uppercase; margin-bottom:10px;">✅ Confermati (${confirmedList.length})</div>
                     <div style="display:flex; flex-direction:column; gap:7px;">${confirmedHtml}</div>
                 </div>
+                ${dubbioCardHtml}
             `;
+
+            document.querySelectorAll('.boss-app-dubbio-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const modal = document.getElementById('boss-dubbio-modal');
+                    const info = document.getElementById('dubbio-modal-info');
+                    if (!modal || !info || !selectedGrid) return;
+                    pendingDubbioCtx = {
+                        aziendaId: activeAziendaId,
+                        grid: selectedGrid,
+                        cellId: btn.dataset.cellId,
+                        name: btn.dataset.name,
+                        dayLabel: btn.dataset.dayLabel,
+                        shiftLabel: btn.dataset.shiftLabel
+                    };
+                    info.innerHTML = `<strong>${esc(pendingDubbioCtx.name)}</strong><br>${esc(pendingDubbioCtx.shiftLabel)} · ${esc(pendingDubbioCtx.dayLabel)}`;
+                    modal.style.display = 'flex';
+                });
+            });
+
+            const dModal = document.getElementById('boss-dubbio-modal');
+            if (dModal && !dModal.dataset.bound) {
+                dModal.dataset.bound = '1';
+                document.getElementById('dubbio-confirm-btn')?.addEventListener('click', () => resolveBossDubbio('confirm'));
+                document.getElementById('dubbio-remove-btn')?.addEventListener('click', () => resolveBossDubbio('remove'));
+                document.getElementById('dubbio-cancel-btn')?.addEventListener('click', closeBossDubbioModal);
+                dModal.addEventListener('click', (e) => {
+                    if (e.target === dModal) closeBossDubbioModal();
+                });
+            }
 
             document.getElementById('boss-app-week-select')?.addEventListener('change', (e) => {
                 renderBossAppViews(activeAziendaId, { overrideWeekDate: e.target.value });
@@ -271,6 +416,12 @@ export async function renderBossAppViews(aziendaId, options = {}) {
         }
 
         // --- 3. VISTA ASSENZE IN ATTESA ---
+        const absBadge = document.getElementById('boss-assenze-badge');
+        if (absBadge) {
+            const pendingCount = (pendingAbs || []).length;
+            absBadge.textContent = pendingCount > 99 ? '99+' : String(pendingCount);
+            absBadge.style.display = pendingCount > 0 ? 'flex' : 'none';
+        }
         if (assenzeEl) {
             const absHtml = (pendingAbs && pendingAbs.length > 0)
                 ? pendingAbs.map(a => {
