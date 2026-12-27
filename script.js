@@ -2293,9 +2293,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         
         document.getElementById('btn-logout')?.addEventListener('click', effettuaLogout);
-        document.getElementById('btn-support')?.addEventListener('click', () => {
-            alert("Il tuo piano include Assistenza Priority.\n\n📞 WhatsApp Dedicato: +39 333 1234567\n✉️ Email Priority: vip@turnicloud.pro\n\nSiamo attivi quasi 24/7. Scrivici in qualsiasi momento!");
-        });
 
         const settingsModal = document.getElementById('settings-modal');
         const timbratoreModal = document.getElementById('timbratore-modal');
