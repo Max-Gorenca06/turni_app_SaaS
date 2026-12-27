@@ -194,7 +194,7 @@ tr { border-bottom: 1px solid #ccc; }
 @media print {
   @page { size: A4 landscape; margin: 0; }
   body { margin: 0 !important; padding: 0 !important; background: #fff !important; overflow: visible !important; position: static !important; height: auto !important; }
-  #sidebar, #staff-modal, #ics-modal, .loader, .controls, #save-status, .date-picker-container, #sidebar.mobile-open, #mobile-view { display: none !important; }
+  #sidebar, #staff-modal, #ics-modal, .loader, .controls, #save-status, .date-picker-container, #sidebar.mobile-open, #mobile-view, .site-last-modified { display: none !important; }
   #main { display: block !important; width: 1100px !important; height: 700px !important; padding: 10px !important; margin: 0 !important; overflow: hidden !important; }
   .header-container { margin: 0 !important; height: 40px !important; flex-direction: row !important; justify-content: center !important; display: flex !important; }
   .editable-title { border-bottom: none !important; font-size: 18px !important; padding: 5px !important; margin: 0 !important; }
@@ -207,7 +207,7 @@ tr { border-bottom: 1px solid #ccc; }
   .placed { width: 49% !important; font-size: 8.5pt !important; letter-spacing: -0.2px !important; border: none !important; padding: 0 !important; margin-bottom: 0 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: clip !important; line-height: 1.2 !important; }
 }
 
-body.print-mode #sidebar, body.print-mode #staff-modal, body.print-mode #ics-modal, body.print-mode .loader, body.print-mode .controls, body.print-mode #save-status, body.print-mode .date-picker-container, body.print-mode #mobile-view, body.print-mode #notification-bell { display: none !important; }
+body.print-mode #sidebar, body.print-mode #staff-modal, body.print-mode #ics-modal, body.print-mode .loader, body.print-mode .controls, body.print-mode #save-status, body.print-mode .date-picker-container, body.print-mode #mobile-view, body.print-mode #notification-bell, body.print-mode .site-last-modified { display: none !important; }
 body.print-mode #main { display: block !important; width: 1100px !important; height: 700px !important; padding: 10px !important; margin: 0 !important; overflow: hidden !important; box-sizing: border-box !important; }
 body.print-mode .header-container { margin: 0 !important; height: 40px !important; flex-direction: row !important; justify-content: center !important; display: flex !important; }
 body.print-mode .editable-title { border-bottom: none !important; font-size: 18px !important; padding: 5px !important; margin: 0 !important; }
@@ -287,4 +287,18 @@ body.print-mode.one-col-mode .placed,
 body.print-mode #main.one-col-mode .placed {
     width: 100% !important;
     max-width: 100% !important;
+}
+
+.site-last-modified {
+  font-size: 11px;
+  color: #94a3b8;
+  text-align: center;
+  user-select: none;
+}
+
+.workspace-last-modified {
+  padding: 6px 4px 4px;
+  font-size: 10px;
+  color: #94a3b8;
+  flex-shrink: 0;
 }

@@ -971,7 +971,46 @@
     // Esposto per test rapidi
     window.TurniOnboarding = { buildSummaryText, getState: () => state };
 
+    function initSiteLastModified(extraAssetUrl) {
+        const targets = document.querySelectorAll('.site-last-modified');
+        if (!targets.length) return;
+
+        const formatDate = (date) => {
+            if (!(date instanceof Date) || Number.isNaN(date.getTime())) return '';
+            const pad = (n) => String(n).padStart(2, '0');
+            return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+        };
+
+        const render = (date) => {
+            const formatted = formatDate(date);
+            if (!formatted) return;
+            targets.forEach(el => {
+                el.textContent = `Ultima modifica: ${formatted}`;
+            });
+        };
+
+        let latest = document.lastModified ? new Date(document.lastModified) : null;
+        if (latest && !Number.isNaN(latest.getTime())) {
+            render(latest);
+        }
+
+        if (extraAssetUrl && window.location.protocol.startsWith('http')) {
+            fetch(extraAssetUrl, { method: 'HEAD' })
+                .then(res => {
+                    const lm = res.headers.get('last-modified');
+                    if (!lm) return;
+                    const d = new Date(lm);
+                    if (!Number.isNaN(d.getTime()) && (!latest || d.getTime() > latest.getTime())) {
+                        latest = d;
+                        render(latest);
+                    }
+                })
+                .catch(() => {});
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', async () => {
+        initSiteLastModified('./onboarding.js?v=2');
         renderAll();
         bindEvents();
         await refreshSession();

@@ -592,7 +592,7 @@
         #print-sheet { display: none; }
         @media print {
             body { background: #fff; }
-            .topbar, .layout, .modal-bg, #ob-toast { display: none !important; }
+            .topbar, .layout, .modal-bg, #ob-toast, .site-last-modified { display: none !important; }
             #print-sheet {
                 display: block !important;
                 padding: 24px;
@@ -798,6 +798,8 @@
         </aside>
     </main>
 
+    <footer class="site-last-modified" style="text-align: center; font-size: 11px; color: #94a3b8; padding: 8px 16px 24px;"></footer>
+
     <!-- MODALE LOGIN INLINE -->
     <div id="ob-login-modal" class="modal-bg">
         <div class="modal-card">
@@ -817,6 +819,6 @@
     <div id="ob-toast"></div>
 
     <script type="module" src="js/config.js?v=10"></script>
-    <script src="onboarding.js?v=1"></script>
+    <script src="onboarding.js?v=2"></script>
 </body>
 </html>

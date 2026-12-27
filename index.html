@@ -22,7 +22,7 @@
   <link rel="apple-touch-icon" href="./assets/icons/icon-192.png">
   <title>Turni Boschetto</title>
   
-  <link rel="stylesheet" href="style_v2.css">
+  <link rel="stylesheet" href="style_v2.css?v=2">
   <link rel="manifest" href="manifest.json">
   
   <script src="./vendor/html2canvas.min.js"></script>
@@ -184,6 +184,7 @@
     <footer style="background: #0f172a; color: #94a3b8; padding: 40px 20px; text-align: center;">
         <div style="font-size: 18px; font-weight: 700; color: white; margin-bottom: 10px;">TurniCloud<span style="color: #3b82f6;">.PRO</span></div>
         <p style="font-size: 14px;">© 2024 TurniCloud. Progettato per semplificare la tua vita lavorativa.</p>
+        <p class="site-last-modified" style="margin: 8px 0 0 0; font-size: 11px; color: #64748b;"></p>
     </footer>
   </div>
 
@@ -221,6 +222,7 @@
         <div id="dashboard-list" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 24px;">
           <!-- Attività qui -->
         </div>
+        <div class="site-last-modified" style="margin-top: 36px; text-align: center; font-size: 11px; color: #94a3b8;"></div>
     </div>
   </div>
 
@@ -488,6 +490,7 @@
       </div>
       <div id="mobile-cards-container"></div>
     </div>
+    <div class="site-last-modified workspace-last-modified"></div>
   </div>
 
   <div id="staff-modal" class="modal">
@@ -622,7 +625,7 @@
   <script type="module" src="js/modules/export.js?v=10"></script>
   <script type="module" src="js/modules/timbrature.js?v=11"></script>
   <script type="module" src="js/modules/stats.js?v=10"></script>
-  <script src="script.js?v=14"></script>
+  <script src="script.js?v=15"></script>
 
   <!-- MODALE STATISTICHE -->
   <div id="stats-modal" class="modal">
