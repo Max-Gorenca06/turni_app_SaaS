@@ -1010,7 +1010,7 @@
     }
 
     document.addEventListener('DOMContentLoaded', async () => {
-        initSiteLastModified('./onboarding.js?v=2');
+        initSiteLastModified('./js/pages/onboarding.js?v=3');
         renderAll();
         bindEvents();
         await refreshSession();

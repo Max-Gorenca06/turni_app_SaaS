@@ -2986,7 +2986,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    initSiteLastModified('./script.js?v=20');
+    initSiteLastModified('./js/pages/dashboard.js?v=21');
     init();
 });
 

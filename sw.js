@@ -1,17 +1,17 @@
-const CACHE_NAME = 'turni-boschetto-v44';
+const CACHE_NAME = 'turni-boschetto-v45';
 const urlsToCache = [
   './',
   './index.html',
-  './style_v2.css',
-  './script.js',
+  './css/style.css',
+  './js/pages/dashboard.js',
   './manifest.json',
   './manifest-dipendente.json',
   './assets/icons/icon-192.png',
   './richiesta_assenze.html',
   './app_dipendente.html',
-  './app_dipendente.js',
+  './js/pages/app_dipendente.js',
   './onboarding.html',
-  './onboarding.js',
+  './js/pages/onboarding.js',
   './js/config.js',
   './vendor/supabase.min.js'
 ];
