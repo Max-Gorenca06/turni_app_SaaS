@@ -952,8 +952,13 @@ document.addEventListener('DOMContentLoaded', () => {
         return staff;
     }
 
+    let lastLoadedServerMs = 0;
+    let lastLocalSaveIso = null;
+    let lastLocalSaveMs = 0;
+
     // --- CARICAMENTO GRIGLIA SAAS ---
-    async function loadState() {
+    async function loadState(options = {}) {
+        const preferServer = Boolean(options && options.preferServer);
         const dataLunediCercata = elements.startDatePicker.value;
         if (!dataLunediCercata) return;
 
@@ -989,17 +994,24 @@ document.addEventListener('DOMContentLoaded', () => {
         const timeSupabase = data && data.updated_at ? new Date(data.updated_at).getTime() : 0;
         const timeLocale = localBackup && localBackup.timestamp ? localBackup.timestamp : 0;
 
-        if (timeLocale > timeSupabase && localBackup.data_lunedi === dataLunediCercata) {
+        if (!preferServer && timeLocale > timeSupabase && localBackup.data_lunedi === dataLunediCercata) {
             datiDaCaricare = localBackup.dati_griglia;
             const d = new Date(timeLocale);
             orarioDisplay = `Backup locale: ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')} ⚠️`;
             elements.saveStatus.style.color = "#e65100";
         } else if (data && data.dati_griglia) {
             datiDaCaricare = data.dati_griglia;
+            lastLoadedServerMs = timeSupabase || Date.now();
+            localStorage.setItem('turni_backup', JSON.stringify({
+                timestamp: lastLoadedServerMs,
+                data_lunedi: dataLunediCercata,
+                dati_griglia: datiDaCaricare
+            }));
             const d = new Date(timeSupabase);
             orarioDisplay = `Server: ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')} (${data.stato})`;
             elements.saveStatus.style.color = "#666";
         } else {
+            lastLoadedServerMs = timeSupabase || 0;
             orarioDisplay = "Settimana vuota";
             elements.saveStatus.style.color = "#666";
         }
@@ -1027,6 +1039,7 @@ document.addEventListener('DOMContentLoaded', () => {
         elements.saveStatus.textContent = orarioDisplay;
         updateAllSidebarCounts();
         if (typeof updateMobileHeader === 'function') updateMobileHeader();
+        if (typeof renderMobileView === 'function') renderMobileView();
     }
 
     async function caricaAssenzeGlobali() {
@@ -1167,6 +1180,30 @@ document.addEventListener('DOMContentLoaded', () => {
             .on(
                 'postgres_changes',
                 {
+                    event: 'UPDATE',
+                    schema: 'public',
+                    table: 'griglie_turni',
+                    filter: `azienda_id=eq.${currentAziendaId}`
+                },
+                async (payload) => {
+                    if (window.isHistoricalMode || !payload.new) return;
+                    if (payload.new.data_lunedi === '1970-01-01') return;
+                    if (payload.new.data_lunedi !== elements.startDatePicker?.value) return;
+                    const incomingIso = payload.new.updated_at || null;
+                    const incomingMs = incomingIso ? new Date(incomingIso).getTime() : 0;
+                    if (
+                        (lastLocalSaveIso && incomingIso === lastLocalSaveIso) ||
+                        (incomingMs && Math.abs(incomingMs - lastLocalSaveMs) < 2500)
+                    ) {
+                        return;
+                    }
+                    await loadState({ preferServer: true });
+                    showToast('🔄 Griglia aggiornata in tempo reale');
+                }
+            )
+            .on(
+                'postgres_changes',
+                {
                     event: 'INSERT',
                     schema: 'public',
                     table: 'assenze_globali',
@@ -1204,6 +1241,27 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             )
             .subscribe();
+
+        if (!window._saasVisSyncBound) {
+            window._saasVisSyncBound = true;
+            document.addEventListener('visibilitychange', async () => {
+                if (document.hidden || window.isHistoricalMode) return;
+                const weekVal = elements.startDatePicker?.value;
+                if (!currentAziendaId || !weekVal || !supabaseClient) return;
+                try {
+                    const { data } = await supabaseClient
+                        .from('griglie_turni')
+                        .select('updated_at')
+                        .eq('azienda_id', currentAziendaId)
+                        .eq('data_lunedi', weekVal)
+                        .maybeSingle();
+                    const serverMs = data && data.updated_at ? new Date(data.updated_at).getTime() : 0;
+                    if (serverMs > lastLoadedServerMs + 1000) {
+                        await loadState({ preferServer: true });
+                    }
+                } catch (_) {}
+            });
+        }
     }
 
     window.gestisciAssenza = async function(id, nuovoStato) {
@@ -1262,9 +1320,14 @@ document.addEventListener('DOMContentLoaded', () => {
         
         const data = getGridData();
         const dataLunedi = elements.startDatePicker.value;
+        const nowDate = new Date();
+        const nowIso = nowDate.toISOString();
+        lastLocalSaveIso = nowIso;
+        lastLocalSaveMs = nowDate.getTime();
+        lastLoadedServerMs = lastLocalSaveMs;
         
         const backupData = {
-            timestamp: new Date().getTime(),
+            timestamp: lastLocalSaveMs,
             data_lunedi: dataLunedi,
             dati_griglia: data
         };
@@ -1284,7 +1347,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     .from('griglie_turni')
                     .update({
                         dati_griglia: data,
-                        updated_at: new Date().toISOString(),
+                        updated_at: nowIso,
                         stato: 'bozza'
                     })
                     .eq('id', existingRecords[0].id);
@@ -1296,7 +1359,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         azienda_id: currentAziendaId,
                         data_lunedi: dataLunedi,
                         dati_griglia: data,
-                        updated_at: new Date().toISOString(),
+                        updated_at: nowIso,
                         stato: 'bozza'
                     });
                 error = insertErr;
@@ -2907,7 +2970,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    initSiteLastModified('./script.js?v=18');
+    initSiteLastModified('./script.js?v=19');
     init();
 });
 
