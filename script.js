@@ -1168,6 +1168,33 @@ document.addEventListener('DOMContentLoaded', () => {
         list.innerHTML = html;
     }
 
+    let isSyncingFromServer = false;
+    async function syncGridFromServerIfNewer(showSyncToast = false) {
+        if (isSyncingFromServer || window.isHistoricalMode) return;
+        const weekVal = elements.startDatePicker?.value;
+        if (!currentAziendaId || !weekVal || !supabaseClient) return;
+        isSyncingFromServer = true;
+        try {
+            const { data } = await supabaseClient
+                .from('griglie_turni')
+                .select('updated_at')
+                .eq('azienda_id', currentAziendaId)
+                .eq('data_lunedi', weekVal)
+                .maybeSingle();
+            const serverMs = data && data.updated_at ? new Date(data.updated_at).getTime() : 0;
+            if (!serverMs || serverMs <= lastLoadedServerMs + 500) return;
+            if (Math.abs(serverMs - lastLocalSaveMs) < 2500) {
+                lastLoadedServerMs = Math.max(lastLoadedServerMs, serverMs);
+                return;
+            }
+            await loadState({ preferServer: true });
+            if (showSyncToast) showToast('🔄 Griglia aggiornata in tempo reale');
+        } catch (_) {
+        } finally {
+            isSyncingFromServer = false;
+        }
+    }
+
     let adminRealtimeChannel = null;
     function setupAdminRealtime() {
         if (!supabaseClient || !currentAziendaId) return;
@@ -1189,16 +1216,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (window.isHistoricalMode || !payload.new) return;
                     if (payload.new.data_lunedi === '1970-01-01') return;
                     if (payload.new.data_lunedi !== elements.startDatePicker?.value) return;
-                    const incomingIso = payload.new.updated_at || null;
-                    const incomingMs = incomingIso ? new Date(incomingIso).getTime() : 0;
-                    if (
-                        (lastLocalSaveIso && incomingIso === lastLocalSaveIso) ||
-                        (incomingMs && Math.abs(incomingMs - lastLocalSaveMs) < 2500)
-                    ) {
-                        return;
-                    }
-                    await loadState({ preferServer: true });
-                    showToast('🔄 Griglia aggiornata in tempo reale');
+                    await syncGridFromServerIfNewer(true);
                 }
             )
             .on(
@@ -1231,8 +1249,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     table: 'notifiche',
                     filter: `azienda_id=eq.${currentAziendaId}`
                 },
-                (payload) => {
+                async (payload) => {
                     const n = payload.new;
+                    if (n && n.tipo === 'turni' && !window.isHistoricalMode) {
+                        await syncGridFromServerIfNewer(true);
+                    }
                     if (!n || n.destinatario !== 'ADMIN') return;
                     showToast(`${n.titolo} — ${n.messaggio}`);
                     if (window.TurniNotifications && window.TurniNotifications.triggerLocalOSNotification) {
@@ -1244,23 +1265,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (!window._saasVisSyncBound) {
             window._saasVisSyncBound = true;
-            document.addEventListener('visibilitychange', async () => {
+            document.addEventListener('visibilitychange', () => {
                 if (document.hidden || window.isHistoricalMode) return;
-                const weekVal = elements.startDatePicker?.value;
-                if (!currentAziendaId || !weekVal || !supabaseClient) return;
-                try {
-                    const { data } = await supabaseClient
-                        .from('griglie_turni')
-                        .select('updated_at')
-                        .eq('azienda_id', currentAziendaId)
-                        .eq('data_lunedi', weekVal)
-                        .maybeSingle();
-                    const serverMs = data && data.updated_at ? new Date(data.updated_at).getTime() : 0;
-                    if (serverMs > lastLoadedServerMs + 1000) {
-                        await loadState({ preferServer: true });
-                    }
-                } catch (_) {}
+                syncGridFromServerIfNewer(false);
             });
+        }
+
+        if (!window._saasPollSyncBound) {
+            window._saasPollSyncBound = true;
+            setInterval(() => {
+                if (document.hidden || window.isHistoricalMode || !currentAziendaId) return;
+                syncGridFromServerIfNewer(true);
+            }, 15000);
         }
     }
 
@@ -2970,7 +2986,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    initSiteLastModified('./script.js?v=19');
+    initSiteLastModified('./script.js?v=20');
     init();
 });
 
