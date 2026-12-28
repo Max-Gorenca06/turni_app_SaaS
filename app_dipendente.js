@@ -1385,13 +1385,15 @@ function setupRealtimeChannel() {
         .on(
             'postgres_changes',
             {
-                event: 'UPDATE',
+                event: '*',
                 schema: 'public',
                 table: 'griglie_turni',
                 filter: `azienda_id=eq.${currentProfile.azienda_id}`
             },
             () => {
                 if (isBossMode && window.TurniBossOverview) {
+                    const dModal = document.getElementById('boss-dubbio-modal');
+                    if (dModal && dModal.style.display === 'flex') return;
                     window.TurniBossOverview.renderBossAppViews(currentProfile.azienda_id);
                 } else {
                     loadShifts();
@@ -1445,6 +1447,41 @@ function setupRealtimeChannel() {
             }
         )
         .subscribe();
+
+    if (!window._saasBossAppSyncBound) {
+        window._saasBossAppSyncBound = true;
+        let lastBossGridStamp = '';
+        const checkSaasBossGridStamp = async () => {
+            if (!isBossMode || document.hidden || !currentProfile?.azienda_id) return;
+            const dModal = document.getElementById('boss-dubbio-modal');
+            if (dModal && dModal.style.display === 'flex') return;
+            try {
+                const { data } = await supabaseClient
+                    .from('griglie_turni')
+                    .select('updated_at, data_lunedi')
+                    .eq('azienda_id', currentProfile.azienda_id)
+                    .neq('data_lunedi', '1970-01-01')
+                    .order('updated_at', { ascending: false })
+                    .limit(1)
+                    .maybeSingle();
+                const stamp = data ? `${data.data_lunedi || ''}|${data.updated_at || ''}` : '';
+                if (!lastBossGridStamp) {
+                    lastBossGridStamp = stamp;
+                    return;
+                }
+                if (stamp !== lastBossGridStamp) {
+                    lastBossGridStamp = stamp;
+                    if (window.TurniBossOverview && window.TurniBossOverview.renderBossAppViews) {
+                        window.TurniBossOverview.renderBossAppViews(currentProfile.azienda_id);
+                    }
+                }
+            } catch (_) {}
+        };
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) checkSaasBossGridStamp();
+        });
+        setInterval(checkSaasBossGridStamp, 10000);
+    }
 }
 
 async function maybeShowPushPrompt() {
