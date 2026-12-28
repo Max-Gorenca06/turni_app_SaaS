@@ -89,10 +89,15 @@ function enterBossMode(user, aziende) {
         const el = document.getElementById(id);
         if (el) el.style.display = 'none';
     });
-    ['nav-boss-conferme', 'nav-boss-presenti', 'nav-boss-assenze'].forEach(id => {
+    ['nav-boss-giorno', 'nav-boss-conferme', 'nav-boss-assenze'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.style.display = 'flex';
     });
+    const navBossPresenti = document.getElementById('nav-boss-presenti');
+    if (navBossPresenti) {
+        const timbEnabled = currentProfile?.aziende?.moduli_attivi?.mod_timbratore !== false;
+        navBossPresenti.style.display = timbEnabled ? 'flex' : 'none';
+    }
 
     const gridLink = document.getElementById('boss-open-grid-link');
     if (gridLink) gridLink.style.display = 'block';
@@ -104,15 +109,16 @@ function enterBossMode(user, aziende) {
     if (pushCard) pushCard.style.display = 'block';
 
     updateProfileView();
-    setActiveTab('view-boss-conferme');
-    loadBossData();
+    setActiveTab('view-boss-giorno');
+    loadBossData({ resetSelection: true });
 }
 
-async function loadBossData() {
+async function loadBossData(options = {}) {
     if (!isBossMode || !currentProfile) return;
     if (window.TurniBossOverview && window.TurniBossOverview.renderBossAppViews) {
         window.TurniBossOverview.renderBossAppViews(currentProfile.azienda_id, {
-            onToast: showEmployeeToast
+            onToast: showEmployeeToast,
+            resetSelection: Boolean(options.resetSelection)
         });
     }
     loadNotifications();
@@ -276,8 +282,13 @@ document.addEventListener('DOMContentLoaded', async () => {
             const az = bossAziende.find(a => String(a.id) === String(e.target.value));
             if (az && bossUser) {
                 currentProfile = makeBossProfile(bossUser, az);
+                const navBossPresenti = document.getElementById('nav-boss-presenti');
+                if (navBossPresenti) {
+                    const timbEnabled = az.moduli_attivi?.mod_timbratore !== false;
+                    navBossPresenti.style.display = timbEnabled ? 'flex' : 'none';
+                }
                 updateProfileView();
-                loadBossData();
+                loadBossData({ resetSelection: true });
             }
             return;
         }
@@ -294,7 +305,7 @@ function showApp() {
     document.getElementById('app-screen').style.display = 'flex';
 
     // Mostra tab dipendente, nascondi tab Capo
-    ['nav-boss-conferme', 'nav-boss-presenti', 'nav-boss-assenze'].forEach(id => {
+    ['nav-boss-giorno', 'nav-boss-conferme', 'nav-boss-presenti', 'nav-boss-assenze'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.style.display = 'none';
     });
@@ -1392,8 +1403,11 @@ function setupRealtimeChannel() {
             },
             () => {
                 if (isBossMode && window.TurniBossOverview) {
-                    const dModal = document.getElementById('boss-dubbio-modal');
-                    if (dModal && dModal.style.display === 'flex') return;
+                    const anyModalOpen = ['boss-dubbio-modal', 'boss-picker-modal', 'boss-new-week-modal'].some(id => {
+                        const m = document.getElementById(id);
+                        return m && m.style.display === 'flex';
+                    });
+                    if (anyModalOpen) return;
                     window.TurniBossOverview.renderBossAppViews(currentProfile.azienda_id);
                 } else {
                     loadShifts();
@@ -1453,8 +1467,11 @@ function setupRealtimeChannel() {
         let lastBossGridStamp = '';
         const checkSaasBossGridStamp = async () => {
             if (!isBossMode || document.hidden || !currentProfile?.azienda_id) return;
-            const dModal = document.getElementById('boss-dubbio-modal');
-            if (dModal && dModal.style.display === 'flex') return;
+            const anyModalOpen = ['boss-dubbio-modal', 'boss-picker-modal', 'boss-new-week-modal'].some(id => {
+                const m = document.getElementById(id);
+                return m && m.style.display === 'flex';
+            });
+            if (anyModalOpen) return;
             try {
                 const { data } = await supabaseClient
                     .from('griglie_turni')

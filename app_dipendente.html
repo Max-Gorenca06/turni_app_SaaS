@@ -291,10 +291,10 @@
             gap: 4px;
             color: var(--text-light);
             text-decoration: none;
-            font-size: 12px;
-            font-weight: 500;
-            padding: 8px 15px;
-            border-radius: 16px;
+            font-size: 11px;
+            font-weight: 600;
+            padding: 8px 8px;
+            border-radius: 14px;
             transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
             cursor: pointer;
         }
@@ -416,6 +416,252 @@
             border: 1.5px dashed #92400e;
             box-shadow: 0 3px 8px rgba(245, 158, 11, 0.32);
         }
+
+        /* CAPO: EDITOR TURNI MOBILE DINAMICO */
+        .boss-day-strip {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 5px;
+            margin-bottom: 14px;
+        }
+        .boss-day-pill {
+            padding: 8px 2px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: #fff;
+            color: var(--text);
+            text-align: center;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            font-family: inherit;
+            transition: all 0.15s;
+        }
+        .boss-day-pill.is-today:not(.active) {
+            border-color: #93c5fd;
+            background: #eff6ff;
+        }
+        .boss-day-pill.active {
+            background: var(--primary);
+            color: #fff;
+            border-color: var(--primary);
+            box-shadow: 0 4px 10px rgba(59, 130, 246, 0.28);
+        }
+        .boss-day-pill-name {
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            opacity: 0.85;
+        }
+        .boss-day-pill-num {
+            font-size: 14px;
+            font-weight: 800;
+        }
+        .boss-staff-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 6px 11px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 700;
+            background: #eff6ff;
+            color: #1e3a8a;
+            border: 1px solid #bfdbfe;
+            font-family: inherit;
+        }
+        .boss-staff-chip.dubbio {
+            background: #fef3c7;
+            color: #92400e;
+            border: 1.5px dashed #f59e0b;
+        }
+        .boss-staff-chip.editable {
+            cursor: pointer;
+            transition: transform 0.12s;
+        }
+        .boss-staff-chip.editable:active {
+            transform: scale(0.95);
+        }
+        .boss-editor-bar {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        .boss-editor-btn {
+            border: none;
+            border-radius: 12px;
+            padding: 11px 12px;
+            font-size: 13.5px;
+            font-weight: 800;
+            font-family: inherit;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: transform 0.12s, opacity 0.15s;
+        }
+        .boss-editor-btn:active { transform: scale(0.97); }
+        .boss-editor-btn:disabled { opacity: 0.65; cursor: not-allowed; }
+        .boss-editor-btn.secondary {
+            background: #ffffff;
+            color: #1e293b;
+            border: 1.5px solid #cbd5e1;
+        }
+        .boss-editor-btn.publish-dirty {
+            background: linear-gradient(135deg, #f59e0b, #ea580c);
+            color: #ffffff;
+            box-shadow: 0 5px 14px rgba(234, 88, 12, 0.28);
+        }
+        .boss-editor-btn.publish-clean {
+            background: #ecfdf5;
+            color: #15803d;
+            border: 1.5px solid #86efac;
+        }
+        .boss-add-shift-btn {
+            border: 1.5px dashed #93c5fd;
+            background: #eff6ff;
+            color: #1d4ed8;
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-size: 11.5px;
+            font-weight: 800;
+            font-family: inherit;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            flex-shrink: 0;
+        }
+        .boss-add-shift-btn:active { transform: scale(0.95); background: #dbeafe; }
+
+        /* BOTTOM SHEET: STAFF PICKER */
+        .picker-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            z-index: 330;
+            align-items: flex-end;
+            justify-content: center;
+        }
+        .picker-sheet {
+            background: #ffffff;
+            width: 100%;
+            max-width: 500px;
+            max-height: 85vh;
+            border-radius: 24px 24px 0 0;
+            padding: 18px 16px calc(18px + var(--safe-area-bottom));
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 -12px 36px rgba(15, 23, 42, 0.22);
+            box-sizing: border-box;
+        }
+        .picker-filter-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+        .picker-filter-pill {
+            border: 1.5px solid #cbd5e1;
+            background: #f8fafc;
+            color: #334155;
+            border-radius: 999px;
+            padding: 6px 11px;
+            font-size: 12px;
+            font-weight: 700;
+            font-family: inherit;
+            cursor: pointer;
+        }
+        .picker-filter-pill.active {
+            background: #2563eb;
+            color: #fff;
+            border-color: #2563eb;
+        }
+        .picker-dubbio-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 12px;
+            font-weight: 700;
+            color: #92400e;
+            background: #fef3c7;
+            border: 1px solid #fde68a;
+            padding: 5px 10px;
+            border-radius: 999px;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .picker-dubbio-toggle input { margin: 0; accent-color: #d97706; }
+        .picker-staff-row {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 11px 12px;
+            margin-bottom: 7px;
+            background: #f8fafc;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 14px;
+            text-align: left;
+            cursor: pointer;
+            font-family: inherit;
+            box-sizing: border-box;
+            transition: transform 0.1s, border-color 0.15s, background 0.15s;
+        }
+        .picker-staff-row:active { transform: scale(0.985); }
+        .picker-staff-row.is-assigned {
+            background: #eff6ff;
+            border-color: #3b82f6;
+        }
+        .picker-staff-row.is-dubbio {
+            background: #fffbeb;
+            border-color: #f59e0b;
+            border-style: dashed;
+        }
+        .picker-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-top: 3px;
+        }
+        .picker-badge {
+            font-size: 10.5px;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 999px;
+        }
+        .picker-badge.count { background: #e2e8f0; color: #334155; }
+        .picker-badge.limit { background: #fee2e2; color: #b91c1c; }
+        .picker-badge.absent { background: #fee2e2; color: #b91c1c; }
+        .picker-badge.conflict { background: #e2e8f0; color: #475569; }
+        .picker-badge.days6 { background: #fef3c7; color: #92400e; }
+        .picker-check {
+            font-size: 12px;
+            font-weight: 800;
+            padding: 5px 10px;
+            border-radius: 999px;
+            flex-shrink: 0;
+        }
+        .picker-check.add { background: #fff; color: #2563eb; border: 1.5px solid #bfdbfe; }
+        .picker-check.in { background: #2563eb; color: #fff; }
+        .picker-check.dubbio { background: #f59e0b; color: #fff; }
+        .field-label {
+            display: block;
+            margin: 10px 0 5px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #334155;
+        }
+        .field-label:first-child { margin-top: 0; }
     </style>
 </head>
 <body>
@@ -533,6 +779,13 @@
             </div>
 
             <!-- BOSS VIEWS (Visibili solo al Responsabile) -->
+            <div id="view-boss-giorno" class="view">
+                <div class="section-title">📅 Turni &amp; Editor</div>
+                <div id="boss-giorno-content">
+                    <div class="empty-state">Caricamento turni...</div>
+                </div>
+            </div>
+
             <div id="view-boss-conferme" class="view">
                 <div class="section-title">✅ Conferme Turni</div>
                 <div id="boss-conferme-content">
@@ -641,6 +894,10 @@
                 <div class="nav-icon">🏖️</div>
                 <span>Richieste</span>
             </div>
+            <div class="nav-item" data-target="view-boss-giorno" id="nav-boss-giorno" style="display: none;">
+                <div class="nav-icon">📅</div>
+                <span>Turni</span>
+            </div>
             <div class="nav-item" data-target="view-boss-conferme" id="nav-boss-conferme" style="display: none;">
                 <div class="nav-icon">✅</div>
                 <span>Conferme</span>
@@ -667,17 +924,69 @@
     <div id="boss-dubbio-modal" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 320; align-items: center; justify-content: center; padding: 20px;">
         <div style="background: #fff; width: 100%; max-width: 340px; border-radius: 24px; padding: 26px 22px; text-align: center; box-shadow: 0 24px 48px rgba(0,0,0,0.22);">
             <div style="width: 58px; height: 58px; margin: 0 auto 12px; border-radius: 18px; background: #fef3c7; border: 2px dashed #f59e0b; color: #92400e; display: flex; align-items: center; justify-content: center; font-size: 28px;">❓</div>
-            <h2 style="margin: 0 0 6px; font-size: 19px; font-weight: 800; color: #0f172a;">Gestisci turno in dubbio</h2>
-            <p id="dubbio-modal-info" style="margin: 0 0 18px; font-size: 13.5px; color: #475569; line-height: 1.45;">—</p>
+            <h2 id="dubbio-modal-title" style="margin: 0 0 6px; font-size: 19px; font-weight: 800; color: #0f172a;">Gestisci turno in dubbio</h2>
+            <p id="dubbio-modal-info" style="margin: 0 0 14px; font-size: 13.5px; color: #475569; line-height: 1.45;">—</p>
+            <div id="dubbio-time-wrap" style="display: none; text-align: left; margin-bottom: 10px;">
+                <label class="field-label" for="dubbio-time-input" style="margin-top: 0;">⏰ Orario personalizzato</label>
+                <input type="text" id="dubbio-time-input" class="login-input" placeholder="Es. 08-14, 18-CH..." style="margin-bottom: 8px;">
+                <button id="dubbio-save-time-btn" type="button" class="login-btn" style="background: #2563eb; box-shadow: none; padding: 11px; font-size: 14px;">💾 Salva orario</button>
+            </div>
             <button id="dubbio-confirm-btn" type="button" class="login-btn" style="background: #10b981; box-shadow: 0 6px 14px rgba(16,185,129,0.25); margin-bottom: 10px;">✅ Conferma turno</button>
             <button id="dubbio-remove-btn" type="button" class="login-btn" style="background: #ef4444; box-shadow: none; margin-bottom: 8px;">❌ Togli dal turno</button>
             <button id="dubbio-cancel-btn" type="button" style="width: 100%; padding: 10px; background: none; border: none; color: #64748b; font-size: 14px; font-weight: 600; cursor: pointer;">Annulla</button>
         </div>
     </div>
 
+    <!-- BOTTOM SHEET: AGGIUNGI / TOGLI STAFF DAL TURNO (Capo) -->
+    <div id="boss-picker-modal" class="picker-backdrop">
+        <div class="picker-sheet">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+                <div>
+                    <div id="picker-shift-title" style="font-size:17px; font-weight:800; color:#0f172a;">Turno</div>
+                    <div id="picker-day-subtitle" style="font-size:12.5px; color:#64748b; font-weight:600;">—</div>
+                </div>
+                <button id="picker-close-btn" type="button" style="background:#2563eb; color:#fff; border:none; border-radius:999px; padding:8px 16px; font-size:13.5px; font-weight:800; cursor:pointer;">Fine</button>
+            </div>
+
+            <div id="picker-filter-row" class="picker-filter-row"></div>
+
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+                <label class="picker-dubbio-toggle">
+                    <input type="checkbox" id="picker-insert-dubbio">
+                    <span>In dubbio (?)</span>
+                </label>
+                <div id="picker-time-wrap" style="display:none; flex:1; min-width:130px;">
+                    <input type="text" id="picker-time-input" class="login-input" placeholder="⏰ Orario (es. 8-14)" style="margin:0; padding:7px 10px; font-size:12.5px;">
+                </div>
+            </div>
+
+            <input type="text" id="picker-search-input" class="login-input" placeholder="🔍 Cerca dipendente..." style="margin-bottom:10px; padding:10px 13px; font-size:14px;">
+
+            <div id="picker-staff-list" style="overflow-y:auto; flex:1; -webkit-overflow-scrolling:touch; padding-bottom:6px;"></div>
+        </div>
+    </div>
+
+    <!-- MODALE: NUOVA SETTIMANA / CLONA (Capo) -->
+    <div id="boss-new-week-modal" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 340; align-items: center; justify-content: center; padding: 20px;">
+        <div style="background: #fff; width: 100%; max-width: 350px; border-radius: 24px; padding: 24px 20px; box-shadow: 0 24px 48px rgba(0,0,0,0.22);">
+            <h2 style="margin: 0 0 6px; font-size: 20px; font-weight: 800; color: #0f172a; text-align:center;">📅 Nuova Settimana</h2>
+            <p style="margin: 0 0 16px; font-size: 13px; color: #64748b; text-align:center;">Crea la bozza della prossima settimana direttamente dal telefono.</p>
+
+            <label class="field-label" for="new-week-monday">Lunedì della settimana</label>
+            <input type="date" id="new-week-monday" class="login-input" style="margin-bottom:10px;">
+
+            <label class="field-label" for="new-week-title">Titolo tabella</label>
+            <input type="text" id="new-week-title" class="login-input" placeholder="Es. TURNI DAL 4/1 AL 10/1" style="margin-bottom:16px;">
+
+            <button id="btn-new-week-clone" type="button" class="login-btn" style="background: #2563eb; margin-bottom: 9px; padding:13px; font-size:14.5px;">📄 Copia dalla settimana attuale</button>
+            <button id="btn-new-week-empty" type="button" class="login-btn" style="background: #f1f5f9; color: #0f172a; box-shadow: none; border:1px solid #cbd5e1; margin-bottom: 8px; padding:12px; font-size:14px;">✨ Parti da griglia vuota</button>
+            <button id="btn-new-week-cancel" type="button" style="width: 100%; padding: 9px; background: none; border: none; color: #64748b; font-size: 14px; font-weight: 600; cursor: pointer;">Annulla</button>
+        </div>
+    </div>
+
     <script type="module" src="js/config.js?v=10"></script>
     <script type="module" src="js/modules/notifications.js?v=10"></script>
-    <script type="module" src="js/modules/boss_overview.js?v=11"></script>
-    <script src="app_dipendente.js?v=9"></script>
+    <script type="module" src="js/modules/boss_overview.js?v=12"></script>
+    <script src="app_dipendente.js?v=10"></script>
 </body>
 </html>
