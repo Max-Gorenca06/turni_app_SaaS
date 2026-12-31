@@ -105,15 +105,127 @@ export async function sendWebPushToAdmin(aziendaId, { title, body, url = './app_
     return { sent: 0 };
 }
 
-export async function subscribeAdminPush(aziendaId) {
+function withTimeout(promise, ms, errMsg) {
+    return new Promise((resolve, reject) => {
+        const t = setTimeout(() => reject(new Error(errMsg || 'Operazione scaduta. Riprova.')), ms);
+        Promise.resolve(promise).then(
+            val => { clearTimeout(t); resolve(val); },
+            err => { clearTimeout(t); reject(err); }
+        );
+    });
+}
+
+function arraysEqual(a, b) {
+    if (!a || !b || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+        if (a[i] !== b[i]) return false;
+    }
+    return true;
+}
+
+async function getActiveServiceWorkerRegistration() {
+    const reg = await withTimeout(
+        navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }),
+        10000,
+        'Timeout registrazione Service Worker. Ricarica la pagina e riprova.'
+    );
+
+    if (reg.active) return reg;
+
+    if (reg.waiting) {
+        try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
+    }
+
+    const swCandidate = reg.installing || reg.waiting;
+    if (swCandidate) {
+        await withTimeout(
+            new Promise((resolve, reject) => {
+                if (reg.active) { resolve(); return; }
+                const onChange = () => {
+                    if (swCandidate.state === 'activated' || reg.active) {
+                        swCandidate.removeEventListener('statechange', onChange);
+                        resolve();
+                    } else if (swCandidate.state === 'redundant') {
+                        swCandidate.removeEventListener('statechange', onChange);
+                        reject(new Error('Attivazione Service Worker interrotta. Ricarica la pagina.'));
+                    }
+                };
+                swCandidate.addEventListener('statechange', onChange);
+                if (swCandidate.state === 'activated' || reg.active) {
+                    swCandidate.removeEventListener('statechange', onChange);
+                    resolve();
+                }
+            }),
+            10000,
+            'Timeout attivazione Service Worker su Android. Ricarica la pagina e riprova.'
+        );
+    }
+
+    if (reg.active) return reg;
+
+    return await withTimeout(
+        navigator.serviceWorker.ready,
+        10000,
+        'Service Worker non pronto. Chiudi e riapri l\'app.'
+    );
+}
+
+async function ensurePushSubscription(registration, vapidPublicKey) {
+    const expectedKey = urlBase64ToUint8Array(vapidPublicKey);
+    let subscription = await withTimeout(
+        registration.pushManager.getSubscription(),
+        8000,
+        'Timeout lettura stato notifiche. Riprova.'
+    );
+
+    if (subscription) {
+        const rawJson = typeof subscription.toJSON === 'function' ? subscription.toJSON() : null;
+        const existingKey = subscription.options && subscription.options.applicationServerKey
+            ? new Uint8Array(subscription.options.applicationServerKey)
+            : null;
+        const keyMismatch = existingKey && !arraysEqual(existingKey, expectedKey);
+        const missingKeys = !rawJson || !rawJson.endpoint || !rawJson.keys || !rawJson.keys.p256dh;
+        if (keyMismatch || missingKeys) {
+            try { await subscription.unsubscribe(); } catch (_) {}
+            subscription = null;
+        }
+    }
+
+    if (!subscription) {
+        subscription = await withTimeout(
+            registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: expectedKey
+            }),
+            15000,
+            'Timeout registrazione notifiche su Android/Chrome. Verifica connessione e riprova.'
+        );
+    }
+
+    const subJson = typeof subscription.toJSON === 'function'
+        ? subscription.toJSON()
+        : JSON.parse(JSON.stringify(subscription));
+
+    if (!subJson || !subJson.endpoint) {
+        throw new Error('Registrazione push non valida ricevuta dal browser.');
+    }
+    return subJson;
+}
+
+export async function subscribeEmployeePush(aziendaId, employeeName, onStep) {
     const supabaseClient = getSupabaseClient();
-    if (!supabaseClient || !aziendaId) throw new Error('Azienda non selezionata');
+    if (!supabaseClient || !aziendaId || !employeeName) throw new Error('Dati mancanti');
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
         throw new Error('Questo browser non supporta le notifiche Push. Su iPhone aggiungi prima il sito alla schermata Home.');
     }
 
+    if (typeof onStep === 'function') onStep('1/3 Richiesta permessi...');
     if ('Notification' in window && Notification.permission === 'default') {
-        const perm = await Notification.requestPermission();
+        const perm = await withTimeout(
+            Notification.requestPermission(),
+            30000,
+            'Richiesta permessi scaduta. Riprova toccando Consenti.'
+        );
         if (perm !== 'granted') {
             throw new Error('Devi consentire le notifiche nel popup del telefono.');
         }
@@ -121,25 +233,27 @@ export async function subscribeAdminPush(aziendaId) {
         throw new Error('Notifiche bloccate dalle impostazioni del browser. Riattivale dalle impostazioni del telefono.');
     }
 
-    await navigator.serviceWorker.register('./sw.js');
-    const registration = await navigator.serviceWorker.ready;
+    if (typeof onStep === 'function') onStep('2/3 Registrazione dispositivo...');
+    const registration = await getActiveServiceWorkerRegistration();
+    const subJson = await ensurePushSubscription(registration, PUBLIC_VAPID_KEY);
 
-    let subscription = await registration.pushManager.getSubscription();
-    if (!subscription) {
-        subscription = await registration.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(PUBLIC_VAPID_KEY)
-        });
-    }
-
-    const { error } = await supabaseClient.from('push_subscriptions').insert([{
-        azienda_id: String(aziendaId),
-        nome_dipendente: 'ADMIN',
-        subscription
-    }]);
+    if (typeof onStep === 'function') onStep('3/3 Salvataggio...');
+    const { error } = await withTimeout(
+        supabaseClient.from('push_subscriptions').insert([{
+            azienda_id: String(aziendaId),
+            nome_dipendente: String(employeeName),
+            subscription: subJson
+        }]),
+        10000,
+        'Timeout salvataggio notifiche sul server. Controlla la rete e riprova.'
+    );
 
     if (error) throw error;
-    return subscription;
+    return subJson;
+}
+
+export async function subscribeAdminPush(aziendaId, onStep) {
+    return subscribeEmployeePush(aziendaId, 'ADMIN', onStep);
 }
 
 export async function notifyEmployees({
@@ -259,6 +373,7 @@ if (typeof window !== 'undefined') {
         notifyAdminNewAbsence,
         notifyAdminShiftConfirmed,
         subscribeAdminPush,
+        subscribeEmployeePush,
         sendWebPushToAdmin,
         triggerLocalOSNotification,
         sendWebPushToSubscriptions

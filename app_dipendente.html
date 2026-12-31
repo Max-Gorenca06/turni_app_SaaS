@@ -22,6 +22,9 @@
             --text-light: #64748b;
             --border: #e2e8f0;
             --safe-area-bottom: env(safe-area-inset-bottom, 20px);
+            --my-chip-bg: #2563eb;
+            --my-chip-border: #1d4ed8;
+            --my-chip-text: #ffffff;
         }
         body {
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -398,11 +401,60 @@
             border: 1px solid #e2e8f0;
         }
         .emp-staff-chip.is-me {
-            background: var(--primary);
-            color: #ffffff;
-            border-color: var(--primary-dark);
+            background: var(--my-chip-bg);
+            color: var(--my-chip-text);
+            border-color: var(--my-chip-border);
             font-weight: 800;
-            box-shadow: 0 3px 8px rgba(59, 130, 246, 0.28);
+            box-shadow: 0 3px 8px rgba(15, 23, 42, 0.18);
+        }
+        .color-swatch-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin: 14px 0 12px;
+        }
+        .color-swatch {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 3px solid #ffffff;
+            box-shadow: 0 0 0 1.5px #cbd5e1;
+            cursor: pointer;
+            padding: 0;
+            transition: transform 0.12s, box-shadow 0.12s;
+        }
+        .color-swatch.active {
+            transform: scale(1.14);
+            box-shadow: 0 0 0 2.5px #0f172a;
+        }
+        .color-custom-wrap {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 8px;
+        }
+        .color-custom-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 7px 12px;
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            border-radius: 999px;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #334155;
+            cursor: pointer;
+        }
+        .color-custom-label input[type="color"] {
+            width: 24px;
+            height: 24px;
+            border: none;
+            background: transparent;
+            padding: 0;
+            cursor: pointer;
         }
         .emp-staff-chip.dubbio {
             background: #fef3c7;
@@ -720,7 +772,10 @@
         <div class="content">
             <!-- TURNI VIEW -->
             <div id="view-turni" class="view active">
-                <div class="section-title">📅 I Tuoi Turni</div>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:14px;">
+                    <div class="section-title" style="margin:0;">📅 I Tuoi Turni</div>
+                    <button id="btn-quick-emp-color" type="button" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; border-radius:999px; padding:6px 11px; font-size:12px; font-weight:700; font-family:inherit; cursor:pointer;">🎨 Colore</button>
+                </div>
                 <div id="turni-list">
                     <div class="empty-state">
                         <div class="skeleton" style="height: 100px; width: 100%; margin-bottom: 15px; border-radius: 20px;"></div>
@@ -825,6 +880,31 @@
                     </div>
                 </div>
                 
+                <div id="emp-color-card" style="display: none; background: var(--surface); padding: 20px; border-radius: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.02); border: 1px solid var(--border); margin-bottom: 20px; text-align: center;">
+                    <div style="font-size: 16px; font-weight: 700; margin-bottom: 4px;">🎨 Colore del tuo nome nei turni</div>
+                    <div style="font-size: 12.5px; color: var(--text-light); margin-bottom: 12px;">Personalizza come viene evidenziato il tuo nome rispetto ai colleghi.</div>
+                    <div style="margin-bottom: 6px;">
+                        <span id="emp-color-preview" class="emp-staff-chip is-me">👤 Il tuo nome (Tu)</span>
+                    </div>
+                    <div class="color-swatch-row" id="emp-color-swatches">
+                        <button type="button" class="color-swatch" data-color="#2563eb" style="background:#2563eb;" title="Blu"></button>
+                        <button type="button" class="color-swatch" data-color="#059669" style="background:#059669;" title="Verde"></button>
+                        <button type="button" class="color-swatch" data-color="#7c3aed" style="background:#7c3aed;" title="Viola"></button>
+                        <button type="button" class="color-swatch" data-color="#db2777" style="background:#db2777;" title="Rosa"></button>
+                        <button type="button" class="color-swatch" data-color="#dc2626" style="background:#dc2626;" title="Rosso"></button>
+                        <button type="button" class="color-swatch" data-color="#ea580c" style="background:#ea580c;" title="Arancio"></button>
+                        <button type="button" class="color-swatch" data-color="#0d9488" style="background:#0d9488;" title="Ottanio"></button>
+                        <button type="button" class="color-swatch" data-color="#1e293b" style="background:#1e293b;" title="Grafite"></button>
+                    </div>
+                    <div class="color-custom-wrap">
+                        <label class="color-custom-label">
+                            <input type="color" id="emp-color-custom" value="#2563eb">
+                            <span>Altro colore</span>
+                        </label>
+                        <button type="button" id="emp-color-reset" style="background:none; border:none; color:#64748b; font-size:12.5px; font-weight:700; cursor:pointer; text-decoration:underline;">Ripristina Blu</button>
+                    </div>
+                </div>
+
                 <div class="profile-card" id="mod-notifiche-card" style="background: var(--surface); padding: 20px; border-radius: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.02); border: 1px solid var(--border); margin-bottom: 20px; text-align: center;">
                     <div style="font-size: 24px; margin-bottom: 10px;">🔔</div>
                     <div style="font-size: 16px; font-weight: 600; margin-bottom: 5px;">Notifiche Push</div>
@@ -985,8 +1065,8 @@
     </div>
 
     <script type="module" src="js/config.js?v=10"></script>
-    <script type="module" src="js/modules/notifications.js?v=10"></script>
+    <script type="module" src="js/modules/notifications.js?v=11"></script>
     <script type="module" src="js/modules/boss_overview.js?v=12"></script>
-    <script src="js/pages/app_dipendente.js?v=11"></script>
+    <script src="js/pages/app_dipendente.js?v=12"></script>
 </body>
 </html>

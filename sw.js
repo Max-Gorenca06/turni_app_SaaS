@@ -1,4 +1,4 @@
-const CACHE_NAME = 'turni-boschetto-v45';
+const CACHE_NAME = 'turni-boschetto-v46';
 const urlsToCache = [
   './',
   './index.html',
@@ -16,14 +16,21 @@ const urlsToCache = [
   './vendor/supabase.min.js'
 ];
 
-// Installazione: salva i file e FORZA l'attivazione immediata
+self.addEventListener('message', event => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
+// Installazione: salva i file (senza bloccare l'attivazione se un singolo file fallisce)
 self.addEventListener('install', event => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => {
-        return cache.addAll(urlsToCache.map(url => new Request(url, { cache: 'reload' })));
-      })
+    caches.open(CACHE_NAME).then(cache =>
+      Promise.allSettled(
+        urlsToCache.map(url => cache.add(new Request(url, { cache: 'reload' })).catch(() => {}))
+      )
+    )
   );
 });
 

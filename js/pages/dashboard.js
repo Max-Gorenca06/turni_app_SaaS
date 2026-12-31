@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (typeof MobileDragDrop !== 'undefined') {
         try {
             MobileDragDrop.polyfill({
+                holdToDrag: 250,
                 dragImageTranslateOverride: MobileDragDrop.scrollBehaviourDragImageTranslateOverride || window.scrollBehaviourDragImageTranslateOverride
             });
         } catch (err) {
@@ -18,7 +19,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // --- INIZIO FIX DEFINITIVO APPLE ---
     function setAppHeight() {
         const vh = window.innerHeight * 0.01;
         document.documentElement.style.setProperty('--vh', `${vh}px`);
@@ -27,17 +27,25 @@ document.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('orientationchange', setAppHeight);
     setAppHeight();
 
-    document.addEventListener('touchmove', function(e) {
-        if (e.target.closest('.placed')) {
-            e.preventDefault();
+    function updatePlacementBanner() {
+        let banner = document.getElementById('placement-banner');
+        if (!selectedForPlacement) {
+            if (banner) banner.remove();
             return;
         }
-        const isScrollable = e.target.closest('#mobile-view, #sidebar, .modal-content, #main, #dashboard-container, #wizard-container, #auth-overlay');
-        if (!isScrollable) {
-            e.preventDefault(); 
+        if (!banner) {
+            banner = document.createElement('div');
+            banner.id = 'placement-banner';
+            banner.className = 'placement-banner';
+            banner.addEventListener('click', () => {
+                selectedForPlacement = null;
+                document.querySelectorAll('.selected-for-placement').forEach(el => el.classList.remove('selected-for-placement'));
+                updatePlacementBanner();
+            });
+            document.body.appendChild(banner);
         }
-    }, { passive: false });
-    // --- FINE FIX APPLE ---
+        banner.innerHTML = `<span>👆 Tocca una cella per inserire <strong>${selectedForPlacement.name}</strong></span><span class="placement-banner-close">✕ Fine</span>`;
+    }
   
     // Configurazione centralizzata da js/config.js (con fallback)
     const SUPABASE_URL = (window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.URL) || 'https://api.158.180.239.147.sslip.io';
@@ -1601,6 +1609,14 @@ document.addEventListener('DOMContentLoaded', () => {
         let clickTimer = null;
         el.addEventListener('click', (e) => {
             if (!isLoggedIn || window.isHistoricalMode) return;
+            if (selectedForPlacement) {
+                const targetCell = el.closest('.cell');
+                if (targetCell) {
+                    e.stopPropagation();
+                    addPersonToCell(targetCell, selectedForPlacement.name);
+                }
+                return;
+            }
             e.stopPropagation();
             if (isTimeTagsEnabled()) {
                 openTagModalForElement(el, el.dataset.name);
@@ -1678,6 +1694,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         selectedForPlacement = p;
                         b.classList.add('selected-for-placement');
                     }
+                    updatePlacementBanner();
                 });
                 div.appendChild(b);
             });
@@ -2410,6 +2427,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (e.key === 'Escape') {
             selectedForPlacement = null;
             document.querySelectorAll('.selected-for-placement').forEach(el => el.classList.remove('selected-for-placement'));
+            updatePlacementBanner();
         }
     });
 
@@ -2986,7 +3004,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    initSiteLastModified('./js/pages/dashboard.js?v=21');
+    initSiteLastModified('./js/pages/dashboard.js?v=22');
     init();
 });
 

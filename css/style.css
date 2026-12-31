@@ -53,33 +53,59 @@ tr { border-bottom: 1px solid #ccc; }
 }
 
 /* =========================================
-   2. IPAD / TOUCH (La Gabbia Fissa e Fluida)
+   2. IPAD / TOUCH (Scroll fluido + tap immediato)
    ========================================= */
 @media (hover: none) and (min-width: 601px) {
-  html, body { 
-    position: fixed !important; 
-    top: 0; left: 0; right: 0; bottom: 0;
-    width: 100%; height: 100%; 
-    overflow: hidden !important; 
-    overscroll-behavior: none; padding-top: 0 !important; 
+  html, body {
+    width: 100%;
+    height: 100dvh;
+    height: -webkit-fill-available;
+    overflow: hidden;
+    overscroll-behavior: none;
+    padding-top: 0 !important;
   }
-  #sidebar, #main { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); box-sizing: border-box; }
-  table { height: 100% !important; }
-  #main { overflow: hidden; padding-bottom: 15px; }
-  table { height: auto !important; flex: 1 1 auto; min-height: 0; }
-  #grid tr { height: 20%; } 
-  .cell { min-height: 0 !important; }
+  #workspace-container {
+    height: 100%;
+  }
+  #sidebar {
+    width: 245px;
+    height: 100%;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    padding-top: max(12px, env(safe-area-inset-top));
+    padding-bottom: max(28px, env(safe-area-inset-bottom));
+  }
+  #main {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
+    padding-top: max(12px, env(safe-area-inset-top));
+    padding-bottom: max(28px, env(safe-area-inset-bottom));
+  }
+  table {
+    min-width: 780px;
+    height: auto !important;
+  }
+  .cell {
+    min-height: 105px !important;
+  }
 }
 
 /* Tutti gli altri stili condivisi */
 .cell.drag-over { background-color: #e6f7ff; border: 2px dashed #1890ff; }
 .cell-counter { position: absolute; bottom: 2px; right: 4px; font-size: 11px; color: #999; font-weight: bold; pointer-events: none; background-color: rgba(255,255,255,0.9); padding: 0 4px; border-radius: 4px; }
-.placed { width: 50%; max-width: 50%; box-sizing: border-box; padding: 1px 3px; font-size: 10px; font-weight: 600; color: #333; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: grab; flex-shrink: 0; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: none; }
+.placed { width: 50%; max-width: 50%; box-sizing: border-box; padding: 1px 3px; font-size: 10px; font-weight: 600; color: #333; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: grab; flex-shrink: 0; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 .placed.in-dubbio { color: #000000 !important; }
 .placed.in-dubbio::after { content: " ?"; font-weight: bold; }
 .group-title { font-weight: 700; background: #f0f4ff; color: #1f4e9a; padding: 6px 8px; border-radius: 6px; margin-top: 10px; font-size: 14px; }
-.block { background: #fff; border: 1px solid #555; padding: 4px 8px; border-radius: 5px; margin: 4px 0; font-size: 11px; display: inline-block; cursor: grab; font-weight: 600; text-transform: uppercase; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: none; }
+.block { background: #fff; border: 1px solid #555; padding: 4px 8px; border-radius: 5px; margin: 4px 0; font-size: 11px; display: inline-block; cursor: grab; font-weight: 600; text-transform: uppercase; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 .block.selected-for-placement { background: #2b8cff; color: #fff; transform: scale(1.05); }
+.placement-banner { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: #0f172a; color: #fff; padding: 11px 18px; border-radius: 999px; font-size: 13.5px; font-weight: 700; box-shadow: 0 10px 26px rgba(15, 23, 42, 0.35); z-index: 95000; display: flex; align-items: center; gap: 10px; cursor: pointer; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis; }
+.placement-banner-close { background: rgba(255,255,255,0.2); border-radius: 999px; padding: 2px 9px; font-size: 12px; }
 .shift-count { font-size: 0.9em; margin-left: 5px; opacity: 0.8; }
 .limit-reached { color: red; font-weight: bold; }
 .btn { background: #2b8cff; color: #fff; border: none; padding: 8px; border-radius: 5px; cursor: pointer; font-weight: 600; }

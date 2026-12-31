@@ -104,6 +104,8 @@ function enterBossMode(user, aziende) {
 
     const changePinBtn = document.getElementById('btn-open-change-pin');
     if (changePinBtn) changePinBtn.style.display = 'none';
+    const colorCard = document.getElementById('emp-color-card');
+    if (colorCard) colorCard.style.display = 'none';
 
     const pushCard = document.getElementById('mod-notifiche-card');
     if (pushCard) pushCard.style.display = 'block';
@@ -299,6 +301,91 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 });
 
+const DEFAULT_EMP_COLOR = '#2563eb';
+
+function getEmpColorStorageKey() {
+    if (!currentProfile) return 'turnicloud_emp_color_default';
+    return `turnicloud_emp_color_${currentProfile.azienda_id || 'az'}_${currentProfile.name || 'user'}`;
+}
+
+function getContrastTextColor(hex) {
+    const clean = String(hex || '').replace('#', '');
+    if (clean.length !== 6) return '#ffffff';
+    const r = parseInt(clean.slice(0, 2), 16) / 255;
+    const g = parseInt(clean.slice(2, 4), 16) / 255;
+    const b = parseInt(clean.slice(4, 6), 16) / 255;
+    const toLin = c => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+    const lum = 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b);
+    return lum > 0.52 ? '#0f172a' : '#ffffff';
+}
+
+function darkenHex(hex, factor = 0.82) {
+    const clean = String(hex || '').replace('#', '');
+    if (clean.length !== 6) return '#1d4ed8';
+    const ch = (start) => Math.max(0, Math.min(255, Math.round(parseInt(clean.slice(start, start + 2), 16) * factor)));
+    return '#' + [ch(0), ch(2), ch(4)].map(n => n.toString(16).padStart(2, '0')).join('');
+}
+
+function applyEmployeeNameColor(hex, persist = true) {
+    const valid = /^#[0-9a-fA-F]{6}$/.test(String(hex || '')) ? String(hex).toLowerCase() : DEFAULT_EMP_COLOR;
+    const border = darkenHex(valid, 0.8);
+    const text = getContrastTextColor(valid);
+    document.documentElement.style.setProperty('--my-chip-bg', valid);
+    document.documentElement.style.setProperty('--my-chip-border', border);
+    document.documentElement.style.setProperty('--my-chip-text', text);
+
+    document.querySelectorAll('#emp-color-swatches .color-swatch').forEach(btn => {
+        btn.classList.toggle('active', String(btn.dataset.color || '').toLowerCase() === valid);
+    });
+    const customInput = document.getElementById('emp-color-custom');
+    if (customInput) customInput.value = valid;
+    const preview = document.getElementById('emp-color-preview');
+    if (preview && currentProfile && !isBossMode) {
+        preview.textContent = `👤 ${currentProfile.name} (Tu)`;
+    }
+    if (persist && currentProfile && !isBossMode) {
+        try { localStorage.setItem(getEmpColorStorageKey(), valid); } catch (_) {}
+    }
+}
+
+function initEmployeeColorPicker() {
+    const card = document.getElementById('emp-color-card');
+    if (card) card.style.display = isBossMode ? 'none' : 'block';
+    if (isBossMode || !currentProfile) return;
+
+    let saved = DEFAULT_EMP_COLOR;
+    try { saved = localStorage.getItem(getEmpColorStorageKey()) || DEFAULT_EMP_COLOR; } catch (_) {}
+    applyEmployeeNameColor(saved, false);
+
+    if (card && !card.dataset.bound) {
+        card.dataset.bound = '1';
+        card.querySelectorAll('#emp-color-swatches .color-swatch').forEach(btn => {
+            btn.addEventListener('click', () => {
+                applyEmployeeNameColor(btn.dataset.color, true);
+                showEmployeeToast('🎨 Colore aggiornato', 'Il tuo nome ora è evidenziato con il nuovo colore.');
+            });
+        });
+        document.getElementById('emp-color-custom')?.addEventListener('input', (e) => {
+            applyEmployeeNameColor(e.target.value, true);
+        });
+        document.getElementById('emp-color-reset')?.addEventListener('click', () => {
+            applyEmployeeNameColor(DEFAULT_EMP_COLOR, true);
+            showEmployeeToast('🎨 Colore ripristinato', 'Tornato al blu predefinito.');
+        });
+    }
+
+    const quickBtn = document.getElementById('btn-quick-emp-color');
+    if (quickBtn && !quickBtn.dataset.bound) {
+        quickBtn.dataset.bound = '1';
+        quickBtn.addEventListener('click', () => {
+            setActiveTab('view-profilo');
+            setTimeout(() => {
+                document.getElementById('emp-color-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 80);
+        });
+    }
+}
+
 function showApp() {
     isBossMode = false;
     document.getElementById('login-screen').style.display = 'none';
@@ -313,6 +400,7 @@ function showApp() {
     if (gridLink) gridLink.style.display = 'none';
     const changePinBtn = document.getElementById('btn-open-change-pin');
     if (changePinBtn) changePinBtn.style.display = 'block';
+    initEmployeeColorPicker();
     const navTurni = document.getElementById('nav-turni');
     if (navTurni) navTurni.style.display = 'flex';
     setActiveTab('view-turni');
@@ -527,12 +615,12 @@ function buildEmpDayShiftsHtml(datiGriglia, dayObj, profile) {
             return `<span class="${classes}">${icon}${label}${tag}</span>`;
         }).join('');
 
-        const borderColor = s.iWorkThisShift ? (isMyDubbio ? '#f59e0b' : '#2563eb') : '#cbd5e1';
+        const borderColor = s.iWorkThisShift ? (isMyDubbio ? '#f59e0b' : 'var(--my-chip-bg, #2563eb)') : '#cbd5e1';
         const bgColor = s.iWorkThisShift ? '#ffffff' : '#f8fafc';
         const badgeHtml = s.iWorkThisShift
             ? (isMyDubbio
                 ? '<span style="background:#fef3c7; color:#92400e; border:1px dashed #f59e0b; padding:3px 9px; border-radius:999px; font-size:10.5px; font-weight:800;">❓ IN DUBBIO</span>'
-                : '<span style="background:#dbeafe; color:#1d4ed8; padding:3px 9px; border-radius:999px; font-size:10.5px; font-weight:800;">✅ IL TUO TURNO</span>')
+                : '<span style="background:var(--my-chip-bg, #2563eb); color:var(--my-chip-text, #ffffff); padding:3px 9px; border-radius:999px; font-size:10.5px; font-weight:800;">✅ IL TUO TURNO</span>')
             : `<span style="background:#e2e8f0; color:#475569; padding:3px 9px; border-radius:999px; font-size:10.5px; font-weight:700;">Altro turno · ${escHtml(myReparto)}</span>`;
 
         return `
@@ -1243,11 +1331,23 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (promptEnable && promptModal) {
         promptEnable.addEventListener('click', async () => {
             if (promptFeedback) promptFeedback.style.display = 'none';
-            const ok = await subscribeToPush();
-            if (ok) {
+            const origLabel = promptEnable.textContent;
+            promptEnable.disabled = true;
+            promptEnable.textContent = 'Attivazione...';
+            const res = await subscribeToPush((stepText) => {
+                if (promptFeedback) {
+                    promptFeedback.style.color = '#64748b';
+                    promptFeedback.textContent = stepText;
+                    promptFeedback.style.display = 'block';
+                }
+            });
+            promptEnable.disabled = false;
+            promptEnable.textContent = origLabel;
+            if (res && res.ok) {
                 promptModal.style.display = 'none';
             } else if (promptFeedback) {
-                promptFeedback.textContent = 'Tocca "Consenti" nel popup del telefono per ricevere gli avvisi.';
+                promptFeedback.style.color = '#ef4444';
+                promptFeedback.textContent = (res && res.error) || 'Tocca "Consenti" nel popup del telefono per ricevere gli avvisi.';
                 promptFeedback.style.display = 'block';
             }
         });
@@ -1548,68 +1648,54 @@ async function maybeShowPushPrompt() {
 
 async function checkPushStatus() {
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
-    const registration = await navigator.serviceWorker.ready;
-    const subscription = await registration.pushManager.getSubscription();
-    
-    const btn = document.getElementById('push-btn');
-    const status = document.getElementById('push-status');
-    
-    if (subscription && btn && status) {
-        btn.textContent = 'Notifiche Attive ✓';
-        btn.style.background = '#10b981';
-        btn.disabled = true;
-        status.textContent = 'Il tuo dispositivo riceverà gli avvisi.';
-        status.style.display = 'block';
-        status.style.color = '#10b981';
-    }
+    try {
+        const registration = await navigator.serviceWorker.getRegistration('./');
+        if (!registration || !registration.active) return;
+        const subscription = await registration.pushManager.getSubscription();
+        
+        const btn = document.getElementById('push-btn');
+        const status = document.getElementById('push-status');
+        
+        if (subscription && Notification.permission === 'granted' && btn && status) {
+            btn.textContent = 'Notifiche Attive ✓';
+            btn.style.background = '#10b981';
+            btn.disabled = true;
+            status.textContent = 'Il tuo dispositivo riceverà gli avvisi.';
+            status.style.display = 'block';
+            status.style.color = '#10b981';
+        }
+    } catch (_) {}
 }
 
-async function subscribeToPush() {
+async function subscribeToPush(onStep) {
     const btn = document.getElementById('push-btn');
     const status = document.getElementById('push-status');
+    const setStep = (msg) => {
+        if (status) {
+            status.style.display = 'block';
+            status.textContent = msg;
+            status.style.color = '#64748b';
+        }
+        if (typeof onStep === 'function') onStep(msg);
+    };
     
     if (btn) {
         btn.textContent = 'Attivazione...';
         btn.disabled = true;
     }
-    if (status) {
-        status.style.display = 'block';
-        status.textContent = 'Richiesta permessi in corso...';
-        status.style.color = '#64748b';
-    }
+    setStep('1/3 Richiesta permessi...');
 
     try {
-        if (!('serviceWorker' in navigator)) throw new Error('Service Worker non supportato');
+        if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+            throw new Error('Browser non supportato. Su iPhone aggiungi prima l\'app alla schermata Home.');
+        }
 
         if (isBossMode && window.TurniNotifications && window.TurniNotifications.subscribeAdminPush) {
-            await window.TurniNotifications.subscribeAdminPush(currentProfile.azienda_id);
+            await window.TurniNotifications.subscribeAdminPush(currentProfile.azienda_id, setStep);
+        } else if (window.TurniNotifications && window.TurniNotifications.subscribeEmployeePush) {
+            await window.TurniNotifications.subscribeEmployeePush(currentProfile.azienda_id, currentProfile.name, setStep);
         } else {
-            if ('Notification' in window && Notification.permission === 'default') {
-                const perm = await Notification.requestPermission();
-                if (perm !== 'granted') throw new Error('Permesso negato');
-            } else if ('Notification' in window && Notification.permission === 'denied') {
-                throw new Error('Permesso negato');
-            }
-            
-            await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
-            const registration = await navigator.serviceWorker.ready;
-            
-            let subscription = await registration.pushManager.getSubscription();
-            if (!subscription) {
-                subscription = await registration.pushManager.subscribe({
-                    userVisibleOnly: true,
-                    applicationServerKey: urlBase64ToUint8Array(PUBLIC_VAPID_KEY)
-                });
-            }
-
-            // Save to Supabase
-            const { error } = await supabaseClient.from('push_subscriptions').insert([{
-                azienda_id: String(currentProfile.azienda_id),
-                nome_dipendente: currentProfile.name,
-                subscription: subscription
-            }]);
-
-            if (error) throw error;
+            throw new Error('Modulo notifiche non caricato. Ricarica l\'app.');
         }
 
         if (btn) {
@@ -1620,21 +1706,20 @@ async function subscribeToPush() {
             status.textContent = 'Iscrizione completata con successo!';
             status.style.color = '#10b981';
         }
-        return true;
+        return { ok: true };
     } catch (e) {
         console.error('Errore Push:', e);
+        const errMsg = (e && e.message) ? e.message : 'Devi consentire le notifiche nel popup del browser.';
         if (btn) {
             btn.textContent = 'Riprova';
             btn.disabled = false;
             btn.style.background = '#ef4444';
         }
         if (status) {
-            status.textContent = e.message === 'Service Worker non supportato' 
-                ? 'Il tuo browser non supporta le notifiche push.' 
-                : 'Devi consentire le notifiche nel popup del browser.';
+            status.textContent = errMsg;
             status.style.color = '#ef4444';
         }
-        return false;
+        return { ok: false, error: errMsg };
     }
 }
 
